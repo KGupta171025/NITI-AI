@@ -82,7 +82,7 @@ export default function DashboardPage() {
               </Link>
               <Link href="/chat">
                 <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-4 h-4" />}>
-                  AI Chat
+                  NITI Saathi
                 </Button>
               </Link>
               <div className="h-4 w-px bg-white/10 hidden sm:block" />
@@ -121,7 +121,7 @@ export default function DashboardPage() {
                       variant="secondary"
                       leftIcon={<AiCoreIcon className="w-4 h-4" />}
                     >
-                      Consult AI Advisor
+                      NITI Saathi
                     </Button>
                   </Link>
 

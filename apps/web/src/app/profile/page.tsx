@@ -107,7 +107,7 @@ export default function UserProfilePage() {
               </Link>
               <Link href="/chat">
                 <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-4 h-4" />}>
-                  AI Advisor
+                  NITI Saathi
                 </Button>
               </Link>
               <Button
