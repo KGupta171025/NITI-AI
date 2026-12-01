@@ -6,6 +6,7 @@ import { useAuthStore } from "@/lib/authStore";
 import { useProfileStore } from "@/lib/profileStore";
 import { getRecommendedSchemes } from "@/lib/eligibilityEngine";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { BorderBeamCard, LiveThinkingOrb } from "@/components/effects/InteractiveEffects";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardContent, CardFooter } from "@/components/ui/Card";
@@ -18,7 +19,6 @@ import {
   TrendingUp, 
   Compass, 
   ArrowRight,
-  MessageSquare,
   IndianRupee,
   AlertTriangle,
   Building2,
@@ -70,7 +70,7 @@ export default function DashboardPage() {
                 </Button>
               </Link>
               <Link href="/chat">
-                <Button variant="ghost" size="sm" leftIcon={<MessageSquare className="w-4 h-4" />}>
+                <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-4 h-4" />}>
                   AI Chat
                 </Button>
               </Link>
@@ -108,7 +108,7 @@ export default function DashboardPage() {
                   <Link href="/chat">
                     <Button
                       variant="secondary"
-                      leftIcon={<Sparkles className="w-4 h-4 text-teal-400" />}
+                      leftIcon={<AiCoreIcon className="w-4 h-4" />}
                     >
                       Consult AI Advisor
                     </Button>
@@ -275,7 +275,7 @@ export default function DashboardPage() {
 
                     <CardFooter className="pt-4 border-t border-white/5 flex items-center justify-between gap-3">
                       <Link href={`/chat?q=Tell me everything about ${encodeURIComponent(scheme.shortName)}`}>
-                        <Button variant="ghost" size="sm" leftIcon={<MessageSquare className="w-3.5 h-3.5" />}>
+                        <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-3.5 h-3.5" />}>
                           Ask AI
                         </Button>
                       </Link>

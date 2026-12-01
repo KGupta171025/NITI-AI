@@ -174,3 +174,44 @@ export function GoogleWordmarkIcon({ className = "h-5 w-auto", ...props }: React
     </svg>
   );
 }
+
+/**
+ * Iconic NITI AI Emblem — Neural 4-point AI Spark with Orbital Circuit Ring
+ */
+export function AiCoreIcon({ className = "w-4 h-4", ...props }: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+      {...props}
+    >
+      <defs>
+        <linearGradient id="nitiAiCoreGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB923C" />
+          <stop offset="50%" stopColor="#FBBF24" />
+          <stop offset="100%" stopColor="#2DD4BF" />
+        </linearGradient>
+      </defs>
+      {/* Sleek orbital AI ring with open break for micro-spark */}
+      <path
+        d="M12 2.75a9.25 9.25 0 1 0 9.25 9.25"
+        stroke="url(#nitiAiCoreGrad)"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+      />
+      {/* Central 4-point intelligence star */}
+      <path
+        d="M12 5.4c.55 3.65 2.95 6.05 6.6 6.6-3.65.55-6.05 2.95-6.6 6.6-.55-3.65-2.95-6.05-6.6-6.6 3.65-.55 6.05-2.95 6.6-6.6Z"
+        fill="url(#nitiAiCoreGrad)"
+      />
+      {/* Secondary neural satellite spark */}
+      <path
+        d="M18.8 2.6c.25 1.35 1.05 2.15 2.4 2.4-1.35.25-2.15 1.05-2.4 2.4-.25-1.35-1.05-2.15-2.4-2.4 1.35-.25 2.15-1.05 2.4-2.4Z"
+        fill="#2DD4BF"
+      />
+    </svg>
+  );
+}

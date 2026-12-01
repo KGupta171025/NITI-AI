@@ -1,159 +1,576 @@
+import { getRecommendedSchemes } from "@/lib/eligibilityEngine";
 import { SCHEMES_DATABASE } from "@/lib/schemesData";
-import { ChatMessage, SchemeDetail } from "@niti-ai/types";
+import { ChatMessage, EntrepreneurProfile, SchemeDetail } from "@niti-ai/types";
+
+type QueryIntent =
+  | "greeting"
+  | "gratitude"
+  | "identity_help"
+  | "list_all"
+  | "personal_eligibility"
+  | "compare"
+  | "documents"
+  | "application"
+  | "eligibility_criteria"
+  | "financial_calc"
+  | "collateral_interest"
+  | "benefits"
+  | "category_discovery"
+  | "scheme_overview"
+  | "out_of_scope";
+
+interface ScoredScheme {
+  scheme: SchemeDetail;
+  score: number;
+  directMatch: boolean;
+}
+
+const STOP_WORDS = new Set([
+  "a", "an", "the", "is", "are", "am", "was", "were", "be", "been", "being",
+  "what", "which", "who", "whom", "whose", "where", "when", "why", "how",
+  "can", "could", "should", "would", "will", "do", "does", "did", "have", "has", "had",
+  "i", "me", "my", "we", "our", "you", "your", "it", "its", "this", "that", "these", "those",
+  "in", "on", "at", "to", "for", "of", "with", "from", "by", "about", "as", "into", "or", "and",
+  "tell", "explain", "give", "show", "get", "know", "need", "want", "please", "pls",
+  "scheme", "schemes", "yojana", "yojanaen", "govt", "government",
+  "kya", "hai", "hain", "kaise", "kaun", "kaunsi", "kaunsa", "ke", "ka", "ki", "ko", "se", "me", "mein", "par", "pe", "batao", "bataiye", "bataye", "chahiye", "milega", "milegi", "hoga", "kare", "karein", "karna", "mujhe", "mera", "meri", "mere", "hum", "aap"
+]);
+
+const BILINGUAL_MAP: Record<string, string[]> = {
+  "महिला": ["women", "female"],
+  "महिलाओं": ["women", "female"],
+  "औरत": ["women", "female"],
+  "mahila": ["women", "female"],
+  "female": ["women", "female"],
+  "lady": ["women"],
+  "ladies": ["women"],
+  "ऋण": ["loan", "credit"],
+  "लोन": ["loan", "credit"],
+  "कर्ज": ["loan", "credit"],
+  "karz": ["loan", "credit"],
+  "rin": ["loan", "credit"],
+  "सब्सिडी": ["subsidy", "grant"],
+  "अनुदान": ["subsidy", "grant"],
+  "chhoot": ["subsidy"],
+  "दस्तावेज": ["documents", "document"],
+  "दस्तावेज़": ["documents", "document"],
+  "कागज": ["documents"],
+  "kagaz": ["documents"],
+  "kagajat": ["documents"],
+  "papers": ["documents"],
+  "पात्रता": ["eligibility", "eligible"],
+  "योग्यता": ["eligibility", "eligible"],
+  "patrata": ["eligibility", "eligible"],
+  "yogyata": ["eligibility", "eligible"],
+  "आवेदन": ["apply", "application"],
+  "aavedan": ["apply", "application"],
+  "फॉर्म": ["apply", "form"],
+  "ब्याज": ["interest"],
+  "byaj": ["interest"],
+  "गारंटी": ["collateral", "guarantee"],
+  "girvi": ["collateral"],
+  "कारीगर": ["artisan", "vishwakarma"],
+  "shilpkar": ["artisan"],
+  "खाद्य": ["food", "processing"],
+  "उद्यम": ["enterprise", "business"],
+  "व्यापार": ["business", "trading"],
+  "vyapar": ["business", "trading"],
+  "उम्र": ["age"],
+  "aayu": ["age"],
+  "तुलना": ["compare"],
+  "antar": ["compare", "difference"],
+  "fark": ["compare", "difference"],
+  "मुद्रा": ["mudra"],
+  "विश्वकर्मा": ["vishwakarma"],
+  "स्टैंडअप": ["standup"],
+  "स्टार्टअप": ["startup"],
+  "ग्रामीण": ["rural"],
+  "gaon": ["rural"],
+  "village": ["rural"],
+  "शहरी": ["urban"],
+  "bakery": ["food", "processing", "pmfme"],
+  "dairy": ["food", "processing", "pmfme"],
+  "spice": ["food", "processing", "pmfme"],
+  "pickle": ["food", "processing", "pmfme"],
+  "shop": ["micro", "trading", "mudra"],
+  "kirana": ["micro", "trading", "mudra"],
+  "retail": ["trading", "mudra", "cgtmse"],
+  "tech": ["startup", "sisfs", "elevate", "technology"],
+  "software": ["startup", "sisfs", "elevate", "technology"],
+  "app": ["startup", "sisfs", "elevate"],
+  "ai": ["startup", "sisfs", "elevate"],
+  "carpenter": ["artisan", "vishwakarma"],
+  "tailor": ["artisan", "vishwakarma"],
+  "barber": ["artisan", "vishwakarma"],
+  "goldsmith": ["artisan", "vishwakarma"],
+  "potter": ["artisan", "vishwakarma"],
+  "mason": ["artisan", "vishwakarma"],
+  "handicraft": ["artisan", "vishwakarma", "odop"],
+  "dalit": ["sc", "st"],
+  "tribal": ["st", "sc"],
+  "adivasi": ["st", "sc"],
+  "minority": ["minority", "pmegp"],
+  "obc": ["obc", "pmegp"],
+  "sc": ["sc", "standup", "nssh"],
+  "st": ["st", "standup", "nssh"],
+};
+
+const DIRECT_SLUG_PATTERNS: Array<{ slug: string; patterns: RegExp[] }> = [
+  {
+    slug: "pmegp",
+    patterns: [/\bpmegp\b/i, /\bkvic\b/i, /\bkvib\b/i, /\bemployment generation programme\b/i]
+  },
+  {
+    slug: "standup-india",
+    patterns: [/\bstand[\s-]?up\s*india\b/i, /\bstandupmitra\b/i, /\bcgfsi\b/i, /\bstandup\b/i]
+  },
+  {
+    slug: "pm-mudra",
+    patterns: [/\bmudra\b/i, /\bpmmy\b/i, /\bshishu\b/i, /\bkishore\b/i, /\btarun\b/i, /\budyamimitra\b/i]
+  },
+  {
+    slug: "cgtmse",
+    patterns: [/\bcgtmse\b/i, /\bcredit guarantee fund trust\b/i, /\b5\s*crore\b/i]
+  },
+  {
+    slug: "pm-vishwakarma",
+    patterns: [/\bvishwakarma\b/i, /\b18 traditional\b/i, /\btoolkit\b/i]
+  },
+  {
+    slug: "sisfs",
+    patterns: [/\bsisfs\b/i, /\bseed fund\b/i, /\bstartup india seed\b/i, /\bdpiit\b/i]
+  },
+  {
+    slug: "pmfme",
+    patterns: [/\bpmfme\b/i, /\bfood processing\b/i, /\bmofpi\b/i]
+  },
+  {
+    slug: "msme-zed",
+    patterns: [/\bzed\b/i, /\bzero defect\b/i, /\bzero effect\b/i]
+  },
+  {
+    slug: "nssh",
+    patterns: [/\bnssh\b/i, /\bsc[\s-]?st hub\b/i, /\bnsic\b/i]
+  },
+  {
+    slug: "mp-msme-policy",
+    patterns: [/\bmadhya pradesh\b/i, /\bmp msme\b/i, /\bbhopal\b/i, /\bindore\b/i, /\bjabalpur\b/i, /\bgwalior\b/i, /\bujjain\b/i, /\bin mp\b/i]
+  },
+  {
+    slug: "maha-cmegp",
+    patterns: [/\bmaharashtra\b/i, /\bcmegp\b/i, /\bpune\b/i, /\bmumbai\b/i, /\bnagpur\b/i, /\bnashik\b/i]
+  },
+  {
+    slug: "up-odop-scheme",
+    patterns: [/\bodop\b/i, /\buttar pradesh\b/i, /\bone district one product\b/i, /\blucknow\b/i, /\bvaranasi\b/i, /\bkanpur\b/i, /\bchikankari\b/i, /\bin up\b/i]
+  },
+  {
+    slug: "tamil-nadu-needs",
+    patterns: [/\btamil nadu\b/i, /\btn needs\b/i, /\bneeds scheme\b/i, /\bchennai\b/i, /\bcoimbatore\b/i, /\bmadurai\b/i]
+  },
+  {
+    slug: "karnataka-elevate",
+    patterns: [/\bkarnataka\b/i, /\belevate\b/i, /\bidea2poc\b/i, /\bbengaluru\b/i, /\bbangalore\b/i, /\bk-tech\b/i]
+  }
+];
+
+const INDIAN_STATES_OTHER = [
+  "gujarat", "rajasthan", "bihar", "west bengal", "odisha", "kerala", "andhra pradesh",
+  "telangana", "punjab", "haryana", "assam", "jharkhand", "chhattisgarh", "uttarakhand",
+  "himachal pradesh", "delhi", "goa", "jammu", "kashmir", "chandigarh", "tripura", "manipur"
+];
 
 /**
- * NITI Saathi (नीति साथी) — Advanced Human-Friendly Conversational Scheme Advisor
- * Emulates the warmth, clarity, and step-by-step guidance of ChatGPT.
- * 100% Self-Hosted, Privacy-Preserving, and Multilingual (English, Hindi, Hinglish).
+ * NITI Saathi (नीति साथी) — Context-Aware, Multi-Intent Conversational Scheme Advisor
+ * 100% Self-Hosted, Privacy-Preserving, Multilingual (English, Hindi, Hinglish).
  */
 export class MultilingualRagAssistant {
   private schemes: SchemeDetail[] = SCHEMES_DATABASE;
 
   /**
-   * Semantic & keyword retrieval across central and state schemes
+   * Tokenize and expand query terms (with bilingual Hindi/Hinglish synonyms)
    */
-  public retrieveContext(query: string): SchemeDetail[] {
+  private extractTokens(query: string): string[] {
     const q = query.toLowerCase();
+    // Ignore non-financial geographical "capital of <place>" phrases
+    const sanitized = q.replace(/\bcapital of\b/g, " ");
+    const raw = sanitized
+      .replace(/[^\p{L}\p{N}\s%-]/gu, " ")
+      .split(/\s+/)
+      .filter(Boolean);
 
-    // Direct slug matches
-    if (q.includes("pmegp") || q.includes("kvic") || (q.includes("35%") && q.includes("subsidy"))) {
-      return this.filterBySlug("pmegp");
+    const expanded = new Set<string>();
+    for (const token of raw) {
+      if (BILINGUAL_MAP[token]) {
+        for (const mapped of BILINGUAL_MAP[token]) {
+          expanded.add(mapped);
+        }
+      }
+      if (!STOP_WORDS.has(token) && token.length > 1 && token !== "india" && token !== "indian") {
+        expanded.add(token);
+      }
     }
-    if (q.includes("standup") || q.includes("stand-up") || q.includes("stand up") || (q.includes("women") && q.includes("1 crore"))) {
-      return this.filterBySlug("standup-india");
-    }
-    if (q.includes("mudra") || q.includes("shishu") || q.includes("kishore") || q.includes("tarun")) {
-      return this.filterBySlug("pm-mudra");
-    }
-    if (q.includes("cgtmse") || (q.includes("5 crore") && q.includes("guarantee")) || (q.includes("collateral") && q.includes("free") && q.includes("loan"))) {
-      return this.filterBySlug("cgtmse");
-    }
-    if (q.includes("vishwakarma") || q.includes("artisan") || q.includes("carpenter") || q.includes("toolkit") || q.includes("15000")) {
-      return this.filterBySlug("pm-vishwakarma");
-    }
-    if (q.includes("seed fund") || q.includes("sisfs") || q.includes("startup india") || (q.includes("startup") && q.includes("grant"))) {
-      return this.filterBySlug("sisfs");
-    }
-    if (q.includes("pmfme") || q.includes("food processing") || q.includes("bakery") || q.includes("flour mill") || q.includes("spice")) {
-      return this.filterBySlug("pmfme");
-    }
-    if (q.includes("zed") || q.includes("clean tech") || q.includes("certification") || q.includes("zero defect")) {
-      return this.filterBySlug("msme-zed");
-    }
-    if (q.includes("sc-st hub") || q.includes("nssh") || q.includes("nsic") || (q.includes("sc/st") && q.includes("procurement"))) {
-      return this.filterBySlug("nssh");
-    }
-    if (q.includes("madhya pradesh") || q.includes("mp msme") || q.includes("bhopal") || q.includes("indore")) {
-      return this.filterBySlug("mp-msme-policy");
-    }
-    if (q.includes("maharashtra") || q.includes("cmegp") || q.includes("pune") || q.includes("mumbai")) {
-      return this.filterBySlug("maha-cmegp");
-    }
-    if (q.includes("odop") || q.includes("uttar pradesh") || q.includes("up msme") || q.includes("lucknow") || q.includes("chikankari")) {
-      return this.filterBySlug("up-odop-scheme");
-    }
-    if (q.includes("tamil nadu") || q.includes("needs") || q.includes("chennai") || q.includes("coimbatore")) {
-      return this.filterBySlug("tamil-nadu-needs");
-    }
-    if (q.includes("karnataka") || q.includes("elevate") || q.includes("bengaluru") || q.includes("bangalore")) {
-      return this.filterBySlug("karnataka-elevate");
-    }
-
-    // Broad multi-scheme search
-    const results = this.schemes.filter((scheme) => {
-      return (
-        scheme.schemeName.toLowerCase().includes(q) ||
-        scheme.shortName.toLowerCase().includes(q) ||
-        scheme.summary.toLowerCase().includes(q) ||
-        scheme.description.toLowerCase().includes(q) ||
-        scheme.sector?.toLowerCase().includes(q) ||
-        scheme.tags?.some((t) => q.includes(t.toLowerCase())) ||
-        (q.includes("subsidy") && scheme.subsidyPercentage !== undefined) ||
-        (q.includes("women") || q.includes("mahila")) && (scheme.slug === "standup-india" || scheme.slug === "pmegp" || scheme.slug === "maha-cmegp") ||
-        (q.includes("manufacturing") && (scheme.slug === "pmegp" || scheme.slug === "mp-msme-policy" || scheme.slug === "cgtmse"))
-      );
-    });
-
-    return results.length > 0 ? results : this.schemes.slice(0, 3);
-  }
-
-  private filterBySlug(slug: string): SchemeDetail[] {
-    const found = this.schemes.filter((s) => s.slug === slug);
-    return found.length > 0 ? found : this.schemes.slice(0, 2);
+    return Array.from(expanded);
   }
 
   /**
-   * Human-friendly response generator
+   * Score and rank all schemes using weighted keyword + direct slug matching
+   */
+  public retrieveScored(query: string): ScoredScheme[] {
+    const q = query.toLowerCase();
+    const tokens = this.extractTokens(query);
+
+    const directSlugs = new Set<string>();
+    for (const entry of DIRECT_SLUG_PATTERNS) {
+      if (entry.patterns.some((rx) => rx.test(q))) {
+        directSlugs.add(entry.slug);
+      }
+    }
+
+    const scored: ScoredScheme[] = this.schemes.map((scheme) => {
+      let score = 0;
+      const isDirect = directSlugs.has(scheme.slug);
+      if (isDirect) score += 100;
+
+      const nameLower = scheme.schemeName.toLowerCase();
+      const shortLower = scheme.shortName.toLowerCase();
+      const summaryLower = scheme.summary.toLowerCase();
+      const descLower = scheme.description.toLowerCase();
+      const sectorLower = (scheme.sector || "").toLowerCase();
+      const tagsLower = (scheme.tags || []).join(" ").toLowerCase();
+      const benefitsLower = scheme.benefitsSummary.join(" ").toLowerCase();
+      const docsLower = scheme.documentsRequired.join(" ").toLowerCase();
+      const statesLower = (scheme.eligibilityCriteria.statesApplicable || []).join(" ").toLowerCase();
+
+      for (const token of tokens) {
+        if (shortLower.includes(token)) score += 20;
+        if (nameLower.includes(token)) score += 14;
+        if (tagsLower.includes(token)) score += 12;
+        if (sectorLower.includes(token)) score += 11;
+        if (statesLower.includes(token)) score += 15;
+        if (summaryLower.includes(token)) score += 7;
+        if (descLower.includes(token)) score += 5;
+        if (benefitsLower.includes(token)) score += 4;
+        if (docsLower.includes(token)) score += 3;
+      }
+
+      if (tokens.includes("women") && (scheme.slug === "standup-india" || scheme.slug === "pmegp" || scheme.slug === "maha-cmegp" || scheme.slug === "tamil-nadu-needs")) {
+        score += 18;
+      }
+      if ((tokens.includes("sc") || tokens.includes("st")) && (scheme.slug === "nssh" || scheme.slug === "standup-india" || scheme.slug === "pmegp")) {
+        score += 18;
+      }
+      if ((tokens.includes("collateral") || tokens.includes("guarantee")) && (scheme.slug === "cgtmse" || scheme.slug === "pm-mudra" || scheme.slug === "pm-vishwakarma")) {
+        score += 16;
+      }
+      if ((tokens.includes("startup") || tokens.includes("grant") || tokens.includes("technology")) && (scheme.slug === "sisfs" || scheme.slug === "karnataka-elevate")) {
+        score += 16;
+      }
+      if (tokens.includes("artisan") && (scheme.slug === "pm-vishwakarma" || scheme.slug === "up-odop-scheme")) {
+        score += 18;
+      }
+      if (tokens.includes("subsidy") && scheme.subsidyPercentage) {
+        score += Math.min(scheme.subsidyPercentage / 5, 10);
+      }
+      if (tokens.includes("state") && scheme.governmentLevel === "state") {
+        score += 14;
+      }
+      if (tokens.includes("central") && scheme.governmentLevel === "central") {
+        score += 10;
+      }
+
+      return { scheme, score, directMatch: isDirect };
+    });
+
+    return scored
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score);
+  }
+
+  /**
+   * Backward-compatible context retriever
+   */
+  public retrieveContext(query: string): SchemeDetail[] {
+    const scored = this.retrieveScored(query);
+    return scored.length > 0 ? scored.map((s) => s.scheme) : [];
+  }
+
+  /**
+   * Recover scheme context from previous conversation turns when user asks follow-ups
+   */
+  private getHistorySchemes(history: ChatMessage[]): SchemeDetail[] {
+    for (let i = history.length - 1; i >= 0; i--) {
+      const msg = history[i];
+      if (!msg) continue;
+      if (msg.role === "assistant" && msg.citations && msg.citations.length > 0) {
+        const found = msg.citations
+          .map((c) => this.schemes.find((s) => s.id === c.schemeId || s.slug === c.slug))
+          .filter((s): s is SchemeDetail => Boolean(s));
+        if (found.length > 0) return found;
+      }
+      if (msg.role === "user") {
+        const prevDirect = this.retrieveScored(msg.content).filter((s) => s.directMatch);
+        if (prevDirect.length > 0) return prevDirect.map((s) => s.scheme);
+      }
+    }
+    return [];
+  }
+
+  /**
+   * Detect the user's exact conversational intent
+   */
+  private detectIntent(
+    query: string,
+    scored: ScoredScheme[],
+    hasHistorySchemes: boolean
+  ): QueryIntent {
+    const q = query.toLowerCase().trim();
+    const tokens = this.extractTokens(query);
+
+    if (/^(hi+|hello+|hey+|namaste|namaskar|pranam|hii+|good morning|good afternoon|good evening|hola)\b[!.\s]*$/i.test(q) ||
+        (/^(hi+|hello+|hey+|namaste|namaskar)\b/i.test(q) && tokens.length <= 2)) {
+      return "greeting";
+    }
+
+    if (/^(thanks|thank you|thx|ty|dhanyawad|shukriya|ok thanks|great thanks|bye|goodbye)\b/i.test(q)) {
+      return "gratitude";
+    }
+
+    if (/\b(who are you|what are you|what is niti|what can you do|how do you work|kaun ho|aap kaun|help me)\b/i.test(q) && scored.length === 0) {
+      return "identity_help";
+    }
+
+    if (/\b(all schemes|list all|how many schemes|sabhi yojana|saari yojana|full list|directory|available schemes)\b/i.test(q) &&
+        !scored.some((s) => s.directMatch)) {
+      return "list_all";
+    }
+
+    if (/\b(am i eligible|my eligibility|for me|for my business|my profile|meri profile|mera business|mujhe kaun|mere liye|recommend|suggested for me)\b/i.test(q) &&
+        !scored.some((s) => s.directMatch)) {
+      return "personal_eligibility";
+    }
+
+    const directMatches = scored.filter((s) => s.directMatch);
+    if (/\b(compare|comparison|vs|versus|difference|better|tulna|antar|fark)\b/i.test(q) || directMatches.length >= 2) {
+      return "compare";
+    }
+
+    if (/\b(document|documents|doc|docs|kagaz|kagajat|papers|praman|patra|certificate|dpr|checklist|proof)\b/i.test(q)) {
+      return "documents";
+    }
+    if (/\b(apply|application|process|form|registration|register|portal|website|link|url|aavedan|kaise kare|how to get|step)\b/i.test(q)) {
+      return "application";
+    }
+    if (/\b(eligible|eligibility|criteria|age|qualify|qualification|who can|kaun apply|kaun le|patrata|yogyata|limit|turnover|require|requirement)\b/i.test(q)) {
+      return "eligibility_criteria";
+    }
+
+    const hasCurrencyOrBudget =
+      /\b(calculate|calculation|emi|subsidy kitni|how much subsidy|budget|project cost|investment|lakh|lac|crore|cr|rupee|rupees)\b/i.test(q) ||
+      /₹|\brs\.?\s*\d+|\d+\s*(lakh|lac|l\b|crore|cr|k\b)/i.test(q);
+    if (hasCurrencyOrBudget) {
+      return "financial_calc";
+    }
+
+    if (/\b(collateral|guarantee|security|girvi|interest|rate|byaj|tenure|repayment|moratorium|margin money|shishu|kishore|tarun|funding range|loan amount|how much loan|maximum loan)\b/i.test(q)) {
+      return "collateral_interest";
+    }
+
+    if (/\b(benefit|benefits|advantage|advantages|feature|features|fayda|fayde|profit|perk)\b/i.test(q)) {
+      return "benefits";
+    }
+
+    if (directMatches.length === 1) {
+      return "scheme_overview";
+    }
+
+    const isBroadDiscovery = /\b(women|mahila|sc|st|obc|minority|artisan|food|startup|tech|manufacturing|state|rural|urban|small business|other|another|more|best|top|loan|subsidy|grant|credit|msme|business|enterprise)\b/i.test(q);
+    if (isBroadDiscovery && scored.length > 0) {
+      return "category_discovery";
+    }
+
+    if (scored.length > 0 && scored[0]!.score >= 18) {
+      return scored[0]!.score >= 28 ? "scheme_overview" : "category_discovery";
+    }
+
+    const looksLikeFollowUp = /\b(it|this|that|same|more|details|explain further|aur batao|iske|iska|iski|other|another|next)\b/i.test(q);
+    if (hasHistorySchemes && looksLikeFollowUp) {
+      return "scheme_overview";
+    }
+
+    return "out_of_scope";
+  }
+
+  /**
+   * Main context-aware, multi-intent response generator
    */
   public generateResponse(
     query: string,
-    _history: ChatMessage[],
-    userLanguage: "en" | "hi" | "hinglish" = "en"
+    history: ChatMessage[] = [],
+    userLanguage: "en" | "hi" | "hinglish" = "en",
+    profile?: Partial<EntrepreneurProfile>
   ): ChatMessage {
-    const qLower = query.toLowerCase().trim();
-
-    // Check language intent
     const isHindiScript = /[\u0900-\u097F]/.test(query);
     const isHinglish =
-      userLanguage === "hinglish" ||
-      /\b(kaise|kya|milega|chahiye|yojana|kitna|hoga|karein|batao|kripya|namaste|bataiye|paise|subsidy)\b/i.test(query);
+      !isHindiScript &&
+      (userLanguage === "hinglish" ||
+        /\b(kaise|kya|milega|milegi|chahiye|yojana|kitna|kitni|hoga|kare|karein|batao|kripya|namaste|bataiye|bataye|paise|kaun|kaunsi|mere|mera|meri|bina|fayda|antar)\b/i.test(query));
 
-    // 1. Handling Friendly Greetings & Chit-chat
-    if (/^(hi|hello|hey|namaste|namaskar|pranam|good morning|good evening)\b/i.test(qLower)) {
-      return this.buildGreetingResponse(isHindiScript, isHinglish);
+    const scored = this.retrieveScored(query);
+    const historySchemes = this.getHistorySchemes(history);
+    const intent = this.detectIntent(query, scored, historySchemes.length > 0);
+
+    if (intent === "greeting") {
+      return this.buildGreetingResponse(isHindiScript, isHinglish, profile);
+    }
+    if (intent === "gratitude") {
+      return this.buildGratitudeResponse(isHindiScript, isHinglish);
+    }
+    if (intent === "identity_help") {
+      return this.buildIdentityResponse(isHindiScript, isHinglish);
+    }
+    if (intent === "list_all") {
+      return this.buildAllSchemesDirectory(isHindiScript, isHinglish);
+    }
+    if (intent === "personal_eligibility") {
+      return this.buildPersonalEligibilityResponse(profile, isHindiScript, isHinglish);
+    }
+    const otherStateMentioned = INDIAN_STATES_OTHER.find((st) => new RegExp(`\\b${st}\\b`, "i").test(query));
+    if (otherStateMentioned && !scored.some((s) => s.directMatch)) {
+      return this.buildOtherStateResponse(otherStateMentioned, isHindiScript, isHinglish);
     }
 
-    // 2. Identify relevant scheme context
-    const retrieved = this.retrieveContext(query);
-    const topScheme = retrieved[0] || this.schemes[0]!;
+    if (intent === "out_of_scope") {
+      return this.buildOutOfScopeResponse(query, isHindiScript, isHinglish);
+    }
 
-    const citations = retrieved.slice(0, 2).map((s) => ({
+    const wantsOther = /\b(other|another|else|different|more|second|next|dusri|aur)\b/i.test(query);
+    let activeSchemes: SchemeDetail[] = scored.map((s) => s.scheme);
+
+    if (activeSchemes.length === 0) {
+      activeSchemes = historySchemes;
+    } else if (wantsOther && historySchemes[0] && activeSchemes[0]?.id === historySchemes[0].id && activeSchemes.length > 1) {
+      activeSchemes = activeSchemes.slice(1);
+    }
+
+    const topScheme = activeSchemes[0] || this.schemes[0]!;
+    const secondaryScheme =
+      activeSchemes.find((s) => s.id !== topScheme.id) ||
+      historySchemes.find((s) => s.id !== topScheme.id) ||
+      this.schemes.find((s) => s.id !== topScheme.id)!;
+
+    let content = "";
+    let citationsSchemes: SchemeDetail[] = [topScheme];
+    let suggestions: string[] = [];
+
+    switch (intent) {
+      case "compare": {
+        const compareSet = [topScheme, secondaryScheme];
+        citationsSchemes = compareSet;
+        content = this.formatComparison(topScheme, secondaryScheme, isHindiScript, isHinglish);
+        suggestions = [
+          `Documents required for ${topScheme.shortName}`,
+          `How to apply for ${secondaryScheme.shortName}?`,
+          `Which scheme am I eligible for based on my profile?`
+        ];
+        break;
+      }
+
+      case "documents": {
+        content = this.formatDocumentChecklist(topScheme, isHindiScript, isHinglish);
+        suggestions = [
+          `How do I apply for ${topScheme.shortName}?`,
+          `What is the eligibility criteria for ${topScheme.shortName}?`,
+          `Compare ${topScheme.shortName} with ${secondaryScheme.shortName}`
+        ];
+        break;
+      }
+
+      case "application": {
+        content = this.formatApplicationGuide(topScheme, isHindiScript, isHinglish);
+        suggestions = [
+          `Documents required for ${topScheme.shortName}`,
+          `What is the eligibility for ${topScheme.shortName}?`,
+          `Calculate funding / subsidy for ₹15 Lakhs`
+        ];
+        break;
+      }
+
+      case "eligibility_criteria": {
+        content = this.formatEligibilityCriteria(topScheme, profile, isHindiScript, isHinglish);
+        suggestions = [
+          `What documents are needed for ${topScheme.shortName}?`,
+          `How to apply for ${topScheme.shortName}?`,
+          `Check all schemes matching my profile`
+        ];
+        break;
+      }
+
+      case "financial_calc": {
+        content = this.formatFinancialBreakdown(topScheme, query, isHindiScript, isHinglish);
+        suggestions = [
+          `Documents required for ${topScheme.shortName}`,
+          `Is collateral needed for ${topScheme.shortName}?`,
+          `How to apply on ${topScheme.portalSource || "official portal"}?`
+        ];
+        break;
+      }
+
+      case "collateral_interest": {
+        citationsSchemes = activeSchemes.slice(0, 2);
+        content = this.formatCollateralAndInterest(topScheme, activeSchemes.slice(0, 3), isHindiScript, isHinglish);
+        suggestions = [
+          `How to apply for ${topScheme.shortName}?`,
+          `Compare ${topScheme.shortName} and ${secondaryScheme.shortName}`,
+          `Calculate financing for ₹10 Lakhs`
+        ];
+        break;
+      }
+
+      case "benefits": {
+        content = this.formatBenefitsBreakdown(topScheme, isHindiScript, isHinglish);
+        suggestions = [
+          `Who is eligible for ${topScheme.shortName}?`,
+          `Documents required for ${topScheme.shortName}`,
+          `Compare ${topScheme.shortName} vs ${secondaryScheme.shortName}`
+        ];
+        break;
+      }
+
+      case "category_discovery": {
+        const shortlist = activeSchemes.slice(0, 4);
+        citationsSchemes = shortlist.slice(0, 2);
+        content = this.formatCategoryDiscovery(query, shortlist, isHindiScript, isHinglish);
+        suggestions = [
+          `Tell me more about ${shortlist[0]?.shortName || "PMEGP"}`,
+          shortlist[1] ? `Compare ${shortlist[0]?.shortName} and ${shortlist[1]?.shortName}` : "Compare top two schemes",
+          `Which schemes am I eligible for?`
+        ];
+        break;
+      }
+
+      case "scheme_overview":
+      default: {
+        citationsSchemes = activeSchemes.slice(0, 2);
+        content = this.formatSchemeOverview(topScheme, activeSchemes.slice(1, 3), isHindiScript, isHinglish);
+        suggestions = [
+          `What is the eligibility criteria for ${topScheme.shortName}?`,
+          `Documents required for ${topScheme.shortName}`,
+          `How to apply for ${topScheme.shortName}?`
+        ];
+        break;
+      }
+    }
+
+    const citations = citationsSchemes.map((s) => ({
       schemeId: s.id,
       schemeName: s.schemeName,
       slug: s.slug,
       excerpt: `${s.summary} (Official Portal: ${s.portalSource || "Gov Portal"})`
     }));
 
-    // Detect specific user intent: Documents, Subsidy Calculation, How to Apply, General
-    const wantsDocs = /\b(document|kagaz|papers|praman|patra|chahiye|proof)\b/i.test(qLower);
-    const wantsApplication = /\b(apply|process|form|registration|portal|karein|step)\b/i.test(qLower);
-    const wantsCalculation = /\b(calculate|kitna|amount|subsidy kitni|rate|grant)\b/i.test(qLower) || /\d+/.test(qLower);
-
-    let content = "";
-    let suggestions: string[] = [];
-
-    if (wantsDocs) {
-      content = this.formatDocumentChecklist(topScheme, isHindiScript, isHinglish);
-      suggestions = [
-        `How do I apply for ${topScheme.shortName}?`,
-        `Calculate subsidy for ₹10 Lakhs project`,
-        "Show other matching schemes"
-      ];
-    } else if (wantsApplication) {
-      content = this.formatApplicationGuide(topScheme, isHindiScript, isHinglish);
-      suggestions = [
-        `What documents are required for ${topScheme.shortName}?`,
-        "Is collateral required for this loan?",
-        "Compare with other schemes"
-      ];
-    } else if (wantsCalculation && topScheme.subsidyPercentage) {
-      content = this.formatFinancialBreakdown(topScheme, query, isHindiScript, isHinglish);
-      suggestions = [
-        `Required documents for ${topScheme.shortName}`,
-        `Step-by-step application link`,
-        "Check schemes for women entrepreneurs"
-      ];
-    } else {
-      content = this.formatComprehensiveAdvice(topScheme, retrieved.slice(1, 3), isHindiScript, isHinglish);
-      suggestions = [
-        `What documents do I need for ${topScheme.shortName}?`,
-        `How much subsidy can I get?`,
-        `How to apply on ${topScheme.portalSource || "official portal"}`
-      ];
-    }
-
     return {
-      id: "msg-" + Date.now(),
+      id: "msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
       role: "assistant",
       content,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -162,65 +579,56 @@ export class MultilingualRagAssistant {
     };
   }
 
-  // ─── Persona & Response Builders ──────────────────────────────────────────
+  // ─── Specialized Response Formatters ──────────────────────────────────────
 
-  private buildGreetingResponse(isHindi: boolean, isHinglish: boolean): ChatMessage {
+  private buildGreetingResponse(
+    isHindi: boolean,
+    isHinglish: boolean,
+    profile?: Partial<EntrepreneurProfile>
+  ): ChatMessage {
+    const name = profile?.fullName ? ` ${profile.fullName}` : "";
     let content = "";
     let suggestions: string[] = [];
 
     if (isHindi) {
-      content = `### 🙏 नमस्ते! मैं नीति साथी (NITI Saathi) हूँ
-मैं आपका व्यक्तिगत सरकारी योजना एवं सब्सिडी सलाहकार हूँ।
+      content = `### 🙏 नमस्ते${name}! मैं नीति साथी (NITI Saathi) हूँ
+मैं आपका AI सरकारी योजना एवं सब्सिडी सलाहकार हूँ। आप मुझसे किसी भी योजना की **पात्रता, दस्तावेज़, ब्याज दर, सब्सिडी गणना, या दो योजनाओं की तुलना** पूछ सकते हैं।
 
-मैं आपको आपके व्यवसाय, उद्योग, और राज्य के अनुसार सर्वोत्तम सरकारी ऋण, 15% से 80% तक की पूंजीगत सब्सिडी (Capital Subsidy), और बिना गारंटी के बैंक लोन प्राप्त करने में सहायता करूँगा।
-
-### 💡 आप मुझसे क्या पूछ सकते हैं:
-- मैन्युफैक्चरिंग शुरू करने के लिए 35% सब्सिडी कैसे मिलेगी?
-- महिला उद्यमियों या SC/ST के लिए कौन सी विशेष योजनाएं हैं?
-- बिना किसी गारंटी (Collateral) के ₹10 लाख का मुद्रा लोन कैसे लें?
-- मध्य प्रदेश, महाराष्ट्र या उत्तर प्रदेश की राज्य MSME नीतियां क्या हैं?
-
-आप अपने व्यवसाय का प्रकार या अपेक्षित बजट बताएं, मैं तुरंत आपकी मदद करूँगा!`;
+### 💡 उदाहरण प्रश्न:
+- मेरी प्रोफ़ाइल के अनुसार मैं किन योजनाओं के लिए पात्र हूँ?
+- PMEGP और MUDRA लोन में क्या अंतर है?
+- ₹20 लाख के प्रोजेक्ट पर कितनी सब्सिडी मिलेगी?`;
       suggestions = [
-        "ग्रामीण विनिर्माण पर 35% सब्सिडी योजना बताएं",
-        "महिलाओं के लिए स्टैंड-अप इंडिया योजना",
-        "मुद्रा लोन के लिए कौन से दस्तावेज चाहिए?"
+        "मेरी प्रोफ़ाइल के अनुसार कौन सी योजनाएं मिलेंगी?",
+        "PMEGP और MUDRA की तुलना करें",
+        "महिला उद्यमियों के लिए सबसे अच्छी योजनाएं"
       ];
     } else if (isHinglish) {
-      content = `### 🙏 Namaste! Main hoon NITI Saathi
-Main aapka personal Government Scheme & Subsidy Advisor hoon!
+      content = `### 🙏 Namaste${name}! Main hoon NITI Saathi
+Main aapka personal Government Scheme & Subsidy Advisor hoon! Aap mujhse kisi bhi scheme ki **eligibility, documents, interest/collateral, comparison, ya exact subsidy calculation** pooch sakte hain.
 
-Main aapko aapke business idea, sector, aur state ke according best central & state government schemes, **15% se 40% capital subsidies**, aur **zero-collateral loans** khojne me guide karunga.
-
-### 💡 Aap mujhse pooch sakte hain:
-- New manufacturing unit lagane ke liye 35% subsidy scheme kaunsi hai?
-- Women entrepreneurs ke liye ₹10L - ₹1Cr tak ka loan kaise milega?
-- Collateral-free CGTMSE aur Mudra loan ka online process kya hai?
-- Required documents aur DPR kaise banwayein?
-
-Aap apna business stage ya funding requirement batayein, chaliye shuru karte hain! 🚀`;
+### 💡 Aap ye pooch sakte hain:
+- Meri profile ke hisaab se main kin schemes ke liye eligible hoon?
+- PMEGP aur Mudra loan me kya difference hai?
+- ₹15 Lakh budget par kitni subsidy milegi?`;
       suggestions = [
-        "PMEGP me 35% subsidy kaise milegi?",
-        "Mudra loan bina collateral kaise lein?",
-        "Women entrepreneurs ke liye schemes batao"
+        "Meri profile ke hisaab se kaunsi schemes milengi?",
+        "Compare PMEGP and Mudra loan",
+        "Collateral-free loans bina guarantee ke kaunse hain?"
       ];
     } else {
-      content = `### 🙏 Namaste! I am NITI Saathi
-Your personal AI Government Scheme & Subsidy Advisor.
+      content = `### 🙏 Namaste${name}! I am NITI Saathi
+Your personal AI Government Scheme & Subsidy Advisor. Ask me specific questions — I can check your personal eligibility, compare schemes side-by-side, calculate subsidies, list required documents, or explain collateral and interest rules.
 
-I am here to guide you like a dedicated mentor through India's **1,200+ verified central and state schemes**, capital subsidies (up to 40%), collateral-free bank loans, and official application portals.
-
-### 💡 Here is how I can assist you today:
-- **Discover Tailored Schemes:** Tell me your business sector, state, and investment plan.
-- **Exact Subsidy Calculations:** See how much non-refundable grant money you qualify for.
-- **Document Checklists:** Get precise lists of certificates, DPR requirements, and bank papers.
-- **Step-by-step Application Walkthroughs:** Direct links to JanSamarth, KVIC, and State Single-Window Portals.
-
-What kind of enterprise are you running or planning to start?`;
+### 💡 Try asking something specific:
+- *"Which schemes am I eligible for based on my profile?"*
+- *"Compare PMEGP vs Mudra loan"*
+- *"Calculate subsidy for a ₹15 Lakh manufacturing unit"*
+- *"What documents are required for PM Vishwakarma?"*`;
       suggestions = [
-        "Which scheme gives 35% subsidy for manufacturing?",
-        "How to get collateral-free loan up to ₹10 Lakhs?",
-        "Schemes for Women & SC/ST Entrepreneurs"
+        "Which schemes am I eligible for based on my profile?",
+        "Compare PMEGP vs Mudra loan",
+        "Which schemes offer collateral-free loans?"
       ];
     }
 
@@ -233,7 +641,338 @@ What kind of enterprise are you running or planning to start?`;
     };
   }
 
-  private formatComprehensiveAdvice(
+  private buildGratitudeResponse(isHindi: boolean, isHinglish: boolean): ChatMessage {
+    const content = isHindi
+      ? `### 😊 आपका स्वागत है!
+यदि आपको आवेदन प्रक्रिया, DPR तैयार करने, या किसी अन्य सरकारी योजना के बारे में पूछना हो, तो बेझिझक पूछें। आपके व्यवसाय के लिए शुभकामनाएँ!`
+      : isHinglish
+        ? `### 😊 You're welcome!
+Agar aapko application link, DPR, ya kisi aur scheme ke baare me poochhna ho toh zaroor batayein. Best of luck for your business! 🚀`
+        : `### 😊 You're welcome!
+Feel free to ask anytime if you need help comparing schemes, preparing your DPR, checking eligibility, or finding direct official portals. Wishing you great success with your venture!`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      suggestions: [
+        "List all 14 verified schemes",
+        "Check schemes matching my profile",
+        "Compare CGTMSE and Mudra"
+      ]
+    };
+  }
+
+  private buildIdentityResponse(isHindi: boolean, isHinglish: boolean): ChatMessage {
+    const content = isHindi
+      ? `### 🤖 नीति साथी (NITI Saathi) के बारे में
+मैं **NITI AI (SIH #92)** का स्व-होस्टेड, गोपनीयता-सुरक्षित बहुभाषी सलाहकार हूँ।
+- **14 सत्यापित केंद्रीय और राज्य योजनाएँ:** PMEGP, Stand-Up India, PM MUDRA, CGTMSE, PM Vishwakarma, SISFS, PMFME, ZED, NSSH और 5 राज्य नीतियाँ।
+- **पारदर्शी नियम-आधारित मूल्यांकन:** बिना किसी अनुमान या गलत जानकारी के आधिकारिक राजपत्रों से उत्तर।`
+      : isHinglish
+        ? `### 🤖 NITI Saathi ke baare me
+Main **NITI AI (SIH #92)** ka self-hosted, privacy-preserving AI Scheme Advisor hoon.
+- **14 Verified Central & State Schemes:** PMEGP, Mudra, Stand-Up India, CGTMSE, PM Vishwakarma, Startup India (SISFS), PMFME, aur state MSME policies.
+- **Zero Hallucination:** Saare answers official gazettes aur portals se verified hain.`
+        : `### 🤖 About NITI Saathi (NITI AI Advisor)
+I am a **100% self-hosted, privacy-preserving AI scheme advisor** built for **SIH Problem Statement #92**.
+
+**What I can do for you:**
+1. **Personal Eligibility Audit:** Evaluate your profile (age, gender, category, state, funding need) against 14 Central & State schemes.
+2. **Side-by-Side Comparisons:** Compare loans, subsidies, and collateral rules between any two schemes.
+3. **Subsidy & Tier Calculations:** Estimate government grant vs. bank loan for your budget.
+4. **Documents & Application Walkthroughs:** Give exact checklists and verified official portal links (JanSamarth, KVIC, StandUpMitra, Startup India).`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      suggestions: [
+        "List all schemes in the database",
+        "Which schemes am I eligible for?",
+        "Compare PMEGP and Stand-Up India"
+      ]
+    };
+  }
+
+  private buildAllSchemesDirectory(isHindi: boolean, isHinglish: boolean): ChatMessage {
+    const central = this.schemes.filter((s) => s.governmentLevel === "central");
+    const state = this.schemes.filter((s) => s.governmentLevel === "state");
+
+    const formatRow = (s: SchemeDetail) => {
+      const maxF = s.fundingRange?.max ? `₹${s.fundingRange.max.toLocaleString("en-IN")}` : "Varies";
+      const sub = s.subsidyPercentage ? `${s.subsidyPercentage}%` : "Collateral-Free / Credit";
+      return `| **${s.shortName}** | ${s.sector || "General"} | Up to ${maxF} | ${sub} |`;
+    };
+
+    const intro = isHindi
+      ? `### 📚 सभी ${this.schemes.length} सत्यापित सरकारी योजनाएँ`
+      : isHinglish
+        ? `### 📚 Sabhi ${this.schemes.length} Verified Government Schemes`
+        : `### 📚 Complete Directory (${this.schemes.length} Verified Schemes)`;
+
+    const content = `${intro}
+
+#### 🇮🇳 Central Government Schemes (${central.length})
+| Scheme | Sector / Focus | Max Support | Subsidy / Key Perk |
+| :--- | :--- | :--- | :--- |
+${central.map(formatRow).join("\n")}
+
+#### 🏛️ State MSME & Startup Policies (${state.length})
+| Scheme | Focus | Max Support | Subsidy / Key Perk |
+| :--- | :--- | :--- | :--- |
+${state.map(formatRow).join("\n")}
+
+*Ask me about any scheme above (e.g., "Tell me about CGTMSE" or "Compare PMEGP vs PMFME")!*`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      suggestions: [
+        "Which schemes am I eligible for?",
+        "Tell me about PM Vishwakarma",
+        "Compare PMEGP and CGTMSE"
+      ]
+    };
+  }
+
+  private buildPersonalEligibilityResponse(
+    profile: Partial<EntrepreneurProfile> | undefined,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): ChatMessage {
+    if (!profile || (!profile.businessName && !profile.location?.state && !profile.sector)) {
+      const msg = isHindi
+        ? `### 📋 व्यक्तिगत पात्रता जांच
+आपकी प्रोफ़ाइल अभी पूरी तरह भरी नहीं हुई है। कृपया पहले **Onboarding** या **Profile** पेज में अपना राज्य, आयु, श्रेणी, व्यवसाय चरण और अपेक्षित बजट दर्ज करें — या मुझे चैट में बताएं (जैसे: *"मैं मध्य प्रदेश से महिला उद्यमी हूँ और ₹10 लाख का लोन चाहिए"*)।`
+        : `### 📋 Personal Eligibility Check
+I don't see a completed business profile yet. You can either update your **Profile** page or tell me right here in chat — for example:
+- *"I am a female entrepreneur in Madhya Pradesh needing ₹10 Lakhs for manufacturing"*
+- *"SC category startup founder in Bengaluru looking for a seed grant"*`;
+
+      return {
+        id: "msg-" + Date.now(),
+        role: "assistant",
+        content: msg,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        suggestions: [
+          "Schemes for women in manufacturing needing ₹10 Lakhs",
+          "Best collateral-free schemes for a small retail shop",
+          "List all 14 verified schemes"
+        ]
+      };
+    }
+
+    const ranked = getRecommendedSchemes(profile);
+    const eligible = ranked.filter((r) => r.isEligible).slice(0, 5);
+    const ineligible = ranked.filter((r) => !r.isEligible).slice(0, 2);
+
+    const profileSummary = [
+      profile.location?.state ? `**State:** ${profile.location.state}` : null,
+      profile.businessStage ? `**Stage:** ${profile.businessStage}` : null,
+      profile.socialCategory ? `**Category:** ${profile.socialCategory.toUpperCase()}` : null,
+      profile.fundingRequired ? `**Funding Need:** ₹${profile.fundingRequired.toLocaleString("en-IN")}` : null,
+    ].filter(Boolean).join(" • ");
+
+    const header = isHindi
+      ? `### 🎯 आपकी प्रोफ़ाइल के अनुसार सर्वोत्तम योजनाएँ`
+      : isHinglish
+        ? `### 🎯 Aapki Profile ke hisaab se Top Eligible Schemes`
+        : `### 🎯 Top Eligible Schemes Based on Your Profile`;
+
+    const eligibleLines = eligible.map(
+      (r, idx) =>
+        `${idx + 1}. **${r.scheme.shortName}** — **${r.matchScore}% Match**\n   - *Why you qualify:* ${r.matchReasons.slice(0, 2).join(" ")}\n   - *Support:* Up to ₹${(r.scheme.fundingRange?.max || 0).toLocaleString("en-IN")}${r.scheme.subsidyPercentage ? ` (${r.scheme.subsidyPercentage}% subsidy)` : ""}`
+    ).join("\n");
+
+    const ineligibleNote = ineligible.length > 0
+      ? `\n\n### ⚠️ Schemes Not Matching Your Current Profile\n${ineligible.map((r) => `- **${r.scheme.shortName}**: ${r.disqualificationReasons[0] || "Criteria mismatch."}`).join("\n")}`
+      : "";
+
+    const content = `${header}
+${profileSummary ? `${profileSummary}\n\n` : ""}${eligibleLines}${ineligibleNote}
+
+*Click a suggestion below to inspect documents or apply for any matched scheme.*`;
+
+    const top = eligible[0]?.scheme || this.schemes[0]!;
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      citations: eligible.slice(0, 2).map((e) => ({
+        schemeId: e.scheme.id,
+        schemeName: e.scheme.schemeName,
+        slug: e.scheme.slug,
+        excerpt: `${e.matchScore}% profile match — ${e.scheme.summary}`
+      })),
+      suggestions: [
+        `Documents required for ${top.shortName}`,
+        `How to apply for ${top.shortName}?`,
+        eligible[1] ? `Compare ${top.shortName} vs ${eligible[1].scheme.shortName}` : "List all schemes"
+      ]
+    };
+  }
+
+  private buildOtherStateResponse(
+    stateName: string,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): ChatMessage {
+    const titleState = stateName.replace(/\b\w/g, (c) => c.toUpperCase());
+    const centralTop = this.schemes.filter((s) => s.governmentLevel === "central").slice(0, 4);
+
+    const content = isHindi
+      ? `### 🏛️ ${titleState} के लिए योजनाएँ
+हमारे राज्य-विशिष्ट डेटाबेस में अभी MP, महाराष्ट्र, उत्तर प्रदेश, तमिलनाडु और कर्नाटक की नीतियाँ शामिल हैं — **लेकिन सभी 9 केंद्रीय सरकारी योजनाएँ ${titleState} में भी पूरी तरह लागू होती हैं:**
+
+${centralTop.map((s) => `- **${s.shortName}**: ${s.summary}`).join("\n")}`
+      : isHinglish
+        ? `### 🏛️ ${titleState} ke liye Available Schemes
+Hamare state-policy database me abhi MP, Maharashtra, UP, Tamil Nadu aur Karnataka listed hain, **lekin sabhi 9 Central Government schemes ${titleState} me bhi 100% applicable hain:**
+
+${centralTop.map((s) => `- **${s.shortName}**: ${s.summary}`).join("\n")}`
+        : `### 🏛️ Schemes Applicable in ${titleState}
+Our state-specific catalog currently tracks MP, Maharashtra, UP, Tamil Nadu, and Karnataka policies — however, **all 9 Central Government schemes apply nationwide in ${titleState}**:
+
+${centralTop.map((s) => `- **${s.shortName}** (${s.portalSource}): ${s.summary}`).join("\n")}
+
+*Would you like eligibility details or documents for any of these central schemes in ${titleState}?*`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      citations: centralTop.slice(0, 2).map((s) => ({
+        schemeId: s.id,
+        schemeName: s.schemeName,
+        slug: s.slug,
+        excerpt: `${s.summary} (Nationwide in ${titleState})`
+      })),
+      suggestions: [
+        `Eligibility criteria for ${centralTop[0]!.shortName}`,
+        `Compare PMEGP and Mudra loan`,
+        `How to apply on JanSamarth?`
+      ]
+    };
+  }
+
+  private buildOutOfScopeResponse(
+    query: string,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): ChatMessage {
+    const content = isHindi
+      ? `### 🤔 क्षमा करें, मैं इस प्रश्न के लिए निश्चित नहीं हूँ
+आपका प्रश्न *"${query}"* भारतीय सरकारी MSME/स्टार्टअप योजनाओं से मेल नहीं खा रहा है। मैं केवल **सरकारी ऋण, सब्सिडी, पात्रता, दस्तावेज़ और आवेदन प्रक्रिया** में सहायता कर सकता हूँ।`
+      : isHinglish
+        ? `### 🤔 Is sawal ke liye mere paas verified scheme match nahi mila
+Aapne poocha: *"${query}"* — main sirf Indian Government business schemes, subsidies, collateral-free loans, aur eligibility me help karta hoon.`
+        : `### 🤔 I couldn't match "${query}" to a specific government scheme
+I specialize in **Indian Government MSME, Startup, and Entrepreneurship Schemes** (loans, subsidies, eligibility, documents, and portals).
+
+Try asking about:
+- A specific scheme (**PMEGP, MUDRA, Stand-Up India, CGTMSE, PM Vishwakarma, SISFS, PMFME, ZED**)
+- A business type (**food processing, manufacturing, tech startup, artisan, retail shop**)
+- A goal (**collateral-free loan, 35% subsidy, women entrepreneur grant, state policy**)`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      suggestions: [
+        "List all 14 verified schemes",
+        "Which schemes am I eligible for?",
+        "Best collateral-free loan for small business"
+      ]
+    };
+  }
+
+  private formatComparison(
+    a: SchemeDetail,
+    b: SchemeDetail,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): string {
+    const rangeA = a.fundingRange ? `₹${a.fundingRange.min.toLocaleString("en-IN")} – ₹${a.fundingRange.max.toLocaleString("en-IN")}` : "Varies";
+    const rangeB = b.fundingRange ? `₹${b.fundingRange.min.toLocaleString("en-IN")} – ₹${b.fundingRange.max.toLocaleString("en-IN")}` : "Varies";
+    const subA = a.subsidyPercentage ? `${a.subsidyPercentage}%` : "No direct % subsidy (Credit / Guarantee)";
+    const subB = b.subsidyPercentage ? `${b.subsidyPercentage}%` : "No direct % subsidy (Credit / Guarantee)";
+    const statesA = a.eligibilityCriteria.statesApplicable?.includes("all") ? "All India" : a.eligibilityCriteria.statesApplicable?.join(", ") || "All India";
+    const statesB = b.eligibilityCriteria.statesApplicable?.includes("all") ? "All India" : b.eligibilityCriteria.statesApplicable?.join(", ") || "All India";
+    const stagesA = a.eligibilityCriteria.allowedBusinessStages?.join(", ") || "All stages";
+    const stagesB = b.eligibilityCriteria.allowedBusinessStages?.join(", ") || "All stages";
+
+    const title = isHindi
+      ? `### ⚖️ ${a.shortName} बनाम ${b.shortName} — तुलनात्मक विश्लेषण`
+      : isHinglish
+        ? `### ⚖️ ${a.shortName} vs ${b.shortName} — Side-by-Side Comparison`
+        : `### ⚖️ ${a.shortName} vs ${b.shortName} — Side-by-Side Comparison`;
+
+    const advice = isHindi
+      ? `### 💡 किसे चुनें?\n- **${a.shortName}** चुनें यदि आपका मुख्य लक्ष्य **${a.sector}** (${subA}) है।\n- **${b.shortName}** चुनें यदि आप **${b.sector}** (${subB}) चाहते हैं।`
+      : isHinglish
+        ? `### 💡 Kaunsi Scheme Chunein?\n- **${a.shortName}** best hai agar focus **${a.sector}** (${subA}) par hai.\n- **${b.shortName}** best hai agar aapko **${b.sector}** (${subB}) chahiye.`
+        : `### 💡 Which One Should You Choose?\n- Choose **${a.shortName}** if you fit **${a.sector}** (${subA}).\n- Choose **${b.shortName}** if your priority is **${b.sector}** (${subB}).`;
+
+    return `${title}
+
+| Parameter | **${a.shortName}** | **${b.shortName}** |
+| :--- | :--- | :--- |
+| **Ministry / Level** | ${a.governmentLevel.toUpperCase()} (${a.ministry}) | ${b.governmentLevel.toUpperCase()} (${b.ministry}) |
+| **Funding Range** | ${rangeA} | ${rangeB} |
+| **Subsidy / Benefit** | ${subA} | ${subB} |
+| **Target Sector** | ${a.sector || "Multi-sector"} | ${b.sector || "Multi-sector"} |
+| **Business Stage** | ${stagesA} | ${stagesB} |
+| **Geography** | ${statesA} | ${statesB} |
+| **Official Portal** | ${a.portalSource || "Gov Portal"} | ${b.portalSource || "Gov Portal"} |
+
+${advice}`;
+  }
+
+  private formatCategoryDiscovery(
+    query: string,
+    shortlist: SchemeDetail[],
+    isHindi: boolean,
+    isHinglish: boolean
+  ): string {
+    const title = isHindi
+      ? `### 🔍 "${query}" के लिए सर्वोत्तम सरकारी योजनाएँ`
+      : isHinglish
+        ? `### 🔍 "${query}" ke liye Top Matching Schemes`
+        : `### 🔍 Top Matching Schemes for Your Query`;
+
+    const cards = shortlist
+      .map((s, idx) => {
+        const maxF = s.fundingRange?.max ? `₹${s.fundingRange.max.toLocaleString("en-IN")}` : "Varies";
+        const sub = s.subsidyPercentage ? `${s.subsidyPercentage}% Subsidy` : "Credit / Guarantee Support";
+        return `#### ${idx + 1}. ${s.schemeName} (${s.shortName})
+- **Summary:** ${s.summary}
+- **Support & Subsidy:** Up to ${maxF} • **${sub}**
+- **Portal:** [${s.portalSource || "Official Portal"}](${s.applicationUrl})`;
+      })
+      .join("\n\n");
+
+    const footer = isHindi
+      ? `*इनमें से किसी भी योजना के दस्तावेज़, पात्रता या तुलना देखने के लिए उसका नाम पूछें।*`
+      : isHinglish
+        ? `*Inme se kisi bhi scheme ke documents, eligibility, ya comparison ke liye uska naam poochhein!*`
+        : `*Ask me for documents, eligibility criteria, or a comparison between any of the schemes above!*`;
+
+    return `${title}
+
+${cards}
+
+${footer}`;
+  }
+
+  private formatSchemeOverview(
     top: SchemeDetail,
     alternatives: SchemeDetail[],
     isHindi: boolean,
@@ -241,80 +980,182 @@ What kind of enterprise are you running or planning to start?`;
   ): string {
     const minFunding = (top.fundingRange?.min || 50000).toLocaleString("en-IN");
     const maxFunding = (top.fundingRange?.max || 5000000).toLocaleString("en-IN");
-    const subsidy = top.subsidyPercentage ? `${top.subsidyPercentage}% Capital Subsidy` : "Collateral-Free Bank Credit";
+    const subsidy = top.subsidyPercentage
+      ? `${top.subsidyPercentage}% Subsidy / Assistance`
+      : "Collateral-Free / Credit Guarantee Support";
 
     if (isHindi) {
       return `## ${top.schemeName} (${top.shortName})
-${top.summary}
+${top.description}
 
 ---
 
-### 💰 मुख्य वित्तीय लाभ एवं सब्सिडी
-- **वित्तीय सहायता दायरा:** ₹${minFunding} से लेकर ₹${maxFunding} तक
-- **सब्सिडी दर:** ${subsidy} (सरकार द्वारा वहन)
-- **संबद्ध पोर्टल:** ${top.portalSource || "आधिकारिक सरकारी पोर्टल"}
-- **स्थिति:** 🟢 ${top.liveStatusText || "सक्रिय एवं आवेदन खुले हैं"}
+### 💰 मुख्य वित्तीय विवरण
+- **वित्तीय सहायता दायरा:** ₹${minFunding} से ₹${maxFunding} तक
+- **सब्सिडी / सहायता:** ${subsidy}
+- **मंत्रालय / एजेंसी:** ${top.ministry} (${top.implementingAgency})
+- **पोर्टल:** ${top.portalSource || "आधिकारिक सरकारी पोर्टल"}
+- **स्थिति:** 🟢 ${top.liveStatusText || "सक्रिय"}
 
-### 🚀 प्रमुख लाभ एवं विशेषताएं
+### 🚀 प्रमुख लाभ
 ${top.benefitsSummary.map((b) => `- ${b}`).join("\n")}
 
-${
-  alternatives.length > 0
-    ? `### 🔍 अन्य प्रासंगिक विकल्प\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary} (₹${(a.fundingRange?.max || 0).toLocaleString("en-IN")} तक)`).join("\n")}\n`
-    : ""
-}
-🔗 **आधिकारिक पोर्टल:** [यहाँ क्लिक करके आधिकारिक पोर्टल पर जाएँ](${top.applicationUrl})
-
-*क्या आप इसके आवश्यक दस्तावेज़ों की सूची या सब्सिडी की सटीक गणना देखना चाहते हैं?*`;
+${alternatives.length > 0 ? `### 🔍 संबंधित अन्य विकल्प\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary}`).join("\n")}\n` : ""}
+🔗 **आधिकारिक पोर्टल:** [ऑनलाइन आवेदन पोर्टल खोलें](${top.applicationUrl})`;
     }
 
     if (isHinglish) {
       return `## ${top.schemeName} (${top.shortName})
-${top.summary}
+${top.description}
 
 ---
 
-### 💰 Financial Highlights & Subsidy
+### 💰 Financial Highlights
 - **Loan / Funding Range:** ₹${minFunding} se ₹${maxFunding} tak
-- **Govt Subsidy:** ${subsidy}
+- **Govt Support:** ${subsidy}
+- **Implementing Agency:** ${top.implementingAgency}
 - **Official Source:** ${top.portalSource || "Official Govt Portal"}
-- **Current Status:** 🟢 ${top.liveStatusText || "Application Portal Active"}
+- **Status:** 🟢 ${top.liveStatusText || "Active"}
 
 ### 🚀 Key Benefits
 ${top.benefitsSummary.map((b) => `- ${b}`).join("\n")}
 
-${
-  alternatives.length > 0
-    ? `### 📌 Alternative Schemes\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary}`).join("\n")}\n`
-    : ""
-}
-🔗 **Direct Apply Link:** [Official Portal par Apply Karein](${top.applicationUrl})
-
-*Aap iske required documents ya exact subsidy calculation dekhna chahte hain?*`;
+${alternatives.length > 0 ? `### 📌 Related Alternatives\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary}`).join("\n")}\n` : ""}
+🔗 **Direct Apply Link:** [Official Portal par Apply Karein](${top.applicationUrl})`;
     }
 
     return `## ${top.schemeName} (${top.shortName})
-${top.summary}
+${top.description}
 
 ---
 
-### 💰 Financial & Subsidy Highlights
+### 💰 Financial & Institutional Overview
 - **Funding Range:** ₹${minFunding} to ₹${maxFunding}
-- **Subsidy Rate:** ${subsidy}
+- **Support Type:** ${subsidy}
+- **Implementing Agency:** ${top.implementingAgency}
 - **Integrated Portal:** ${top.portalSource || "National Portal"}
-- **Live Status:** 🟢 ${top.liveStatusText || "Applications Verified Active"}
+- **Live Status:** 🟢 ${top.liveStatusText || "Active"}
 
-### 🚀 Key Highlights & Advantages
+### 🚀 Key Benefits
 ${top.benefitsSummary.map((b) => `- ${b}`).join("\n")}
 
-${
-  alternatives.length > 0
-    ? `### 📌 Other Highly Relevant Options\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary}`).join("\n")}\n`
-    : ""
-}
-🔗 **Official Portal:** [Apply Online via Official Website](${top.applicationUrl})
+${alternatives.length > 0 ? `### 📌 Related Alternatives\n${alternatives.map((a) => `- **${a.shortName}**: ${a.summary}`).join("\n")}\n` : ""}
+🔗 **Official Portal:** [Apply Online via Official Website](${top.applicationUrl})`;
+  }
 
-*Would you like me to walk you through the required documents checklist or compute your specific subsidy amount?*`;
+  private formatEligibilityCriteria(
+    scheme: SchemeDetail,
+    profile: Partial<EntrepreneurProfile> | undefined,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): string {
+    const c = scheme.eligibilityCriteria;
+    const ageText = c.minAge
+      ? c.maxAge
+        ? `${c.minAge} to ${c.maxAge} years`
+        : `${c.minAge}+ years (no upper cap listed)`
+      : "18+ years";
+    const genderText = c.genderAllowed?.includes("all") ? "All genders eligible" : (c.genderAllowed?.join(", ") || "All");
+    const catText = c.socialCategoriesAllowed?.includes("all") ? "All social categories (General/OBC/SC/ST/Minority)" : (c.socialCategoriesAllowed?.join(", ").toUpperCase() || "All");
+    const stageText = c.allowedBusinessStages?.includes("all") ? "All stages (Idea to Expansion)" : (c.allowedBusinessStages?.join(", ") || "Starting / Existing");
+    const entText = c.allowedEnterpriseTypes?.includes("all") ? "Micro, Small & Medium" : (c.allowedEnterpriseTypes?.join(", ").toUpperCase() || "Micro / Small");
+    const stateText = c.statesApplicable?.includes("all") ? "Nationwide (All States & UTs)" : (c.statesApplicable?.join(", ") || "All India");
+    const areaText = c.areaTypeAllowed?.includes("all") ? "Both Rural & Urban" : (c.areaTypeAllowed?.join(", ") || "All");
+    const turnoverCap = c.maxTurnover ? `Up to ₹${c.maxTurnover.toLocaleString("en-IN")}` : "As per MSME classification";
+
+    let personalEvalNote = "";
+    if (profile && (profile.location?.state || profile.age || profile.businessStage)) {
+      const check = getRecommendedSchemes(profile).find((r) => r.scheme.id === scheme.id);
+      if (check) {
+        personalEvalNote = check.isEligible
+          ? `\n\n### ✅ Your Profile Check: **${check.matchScore}% Match (Eligible)**\n${check.matchReasons.map((r) => `- ${r}`).join("\n")}`
+          : `\n\n### ⚠️ Your Profile Check: **Needs Attention**\n${check.disqualificationReasons.map((r) => `- ${r}`).join("\n")}`;
+      }
+    }
+
+    const heading = isHindi
+      ? `### ✅ ${scheme.shortName} — पात्रता मानदंड (Eligibility Criteria)`
+      : isHinglish
+        ? `### ✅ ${scheme.shortName} — Eligibility Criteria`
+        : `### ✅ Eligibility Criteria for ${scheme.shortName}`;
+
+    return `${heading}
+
+| Criterion | Official Requirement |
+| :--- | :--- |
+| **Age Limit** | ${ageText} |
+| **Gender** | ${genderText} |
+| **Social Category** | ${catText} |
+| **Business Stage** | ${stageText} |
+| **Enterprise Type** | ${entText} |
+| **Geography / States** | ${stateText} |
+| **Area Type** | ${areaText} |
+| **Max Turnover** | ${turnoverCap} |${personalEvalNote}
+
+🔗 **Verify & Apply:** [${scheme.portalSource || "Official Portal"}](${scheme.applicationUrl})`;
+  }
+
+  private formatCollateralAndInterest(
+    top: SchemeDetail,
+    schemes: SchemeDetail[],
+    isHindi: boolean,
+    isHinglish: boolean
+  ): string {
+    const minF = (top.fundingRange?.min || 10000).toLocaleString("en-IN");
+    const maxF = (top.fundingRange?.max || 5000000).toLocaleString("en-IN");
+
+    let specificTerms = "";
+    if (top.slug === "pm-mudra") {
+      specificTerms = `- **Collateral:** **100% Collateral-Free** (backed by NCGTC).\n- **Tiers:** Shishu (up to ₹50,000), Kishore (₹50,000 – ₹5 Lakhs), Tarun (₹5 Lakhs – ₹10 Lakhs / up to ₹20 Lakhs under Tarun Plus).\n- **Interest Rate:** Competitive MCLR/Repo-linked bank rates (varies by lending bank/MFI).`;
+    } else if (top.slug === "cgtmse") {
+      specificTerms = `- **Collateral:** **Zero third-party guarantee or property collateral** up to ₹5 Crore.\n- **Guarantee Coverage:** Up to **85%** for Micro Enterprises and Women/SC/ST entrepreneurs (75–80% for others).`;
+    } else if (top.slug === "pm-vishwakarma") {
+      specificTerms = `- **Collateral:** **100% Collateral-Free** enterprise development loans.\n- **Concessional Interest:** Fixed at **5% per annum** (supported by up to 8% government interest subvention).\n- **Tranches:** ₹1 Lakh (1st tranche, 18 months) + ₹2 Lakh (2nd tranche, 30 months).`;
+    } else if (top.slug === "standup-india") {
+      specificTerms = `- **Loan Coverage:** Up to **85%** of project cost (minimum 15% margin money).\n- **Collateral / Security:** Backed by primary security or **CGFSI Credit Guarantee**.\n- **Repayment Tenure:** Up to **7 years** with up to **18 months moratorium**.`;
+    } else {
+      specificTerms = `- **Funding Limit:** ₹${minF} to ₹${maxF}\n- **Key Terms:**\n${top.benefitsSummary.map((b) => `  - ${b}`).join("\n")}`;
+    }
+
+    const otherCollateralFree = schemes
+      .filter((s) => s.id !== top.id)
+      .map((s) => `- **${s.shortName}**: Up to ₹${(s.fundingRange?.max || 0).toLocaleString("en-IN")} (${s.summary})`)
+      .join("\n");
+
+    const title = isHindi
+      ? `### 🏦 ${top.shortName} — गारंटी, ब्याज दर एवं ऋण शर्तें`
+      : isHinglish
+        ? `### 🏦 ${top.shortName} — Collateral, Interest Rate & Loan Terms`
+        : `### 🏦 Collateral, Interest & Financing Terms — ${top.shortName}`;
+
+    return `${title}
+
+${specificTerms}
+
+${otherCollateralFree ? `### 🔄 Related Financing Options\n${otherCollateralFree}\n` : ""}
+🔗 **Official Portal:** [${top.portalSource || "Apply Online"}](${top.applicationUrl})`;
+  }
+
+  private formatBenefitsBreakdown(
+    scheme: SchemeDetail,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): string {
+    const title = isHindi
+      ? `### 🌟 ${scheme.shortName} के प्रमुख लाभ`
+      : isHinglish
+        ? `### 🌟 ${scheme.shortName} ke Key Benefits & Advantages`
+        : `### 🌟 Key Benefits & Highlights of ${scheme.shortName}`;
+
+    return `${title}
+${scheme.summary}
+
+${scheme.benefitsSummary.map((b, i) => `${i + 1}. ${b}`).join("\n")}
+
+- **Implementing Agency:** ${scheme.implementingAgency}
+- **Status:** 🟢 ${scheme.liveStatusText || "Active"}
+
+🔗 **Official Website:** [Open ${scheme.portalSource || "Portal"}](${scheme.applicationUrl})`;
   }
 
   private formatDocumentChecklist(
@@ -323,43 +1164,44 @@ ${
     isHinglish: boolean
   ): string {
     const docs = scheme.documentsRequired.map((d, i) => `${i + 1}. ${d}`).join("\n");
+    const schemeTip =
+      scheme.slug === "pmegp" || scheme.slug === "maha-cmegp"
+        ? "Obtain vendor machinery quotations with GSTIN for your DPR, and attach a Gram Panchayat rural demarcation letter if claiming the higher rural subsidy."
+        : scheme.slug === "sisfs" || scheme.slug === "karnataka-elevate"
+          ? "Prepare a crisp pitch deck highlighting innovation/MVP readiness, DPIIT recognition number, and milestone fund utilization plan."
+          : scheme.slug === "pm-vishwakarma"
+            ? "Keep Aadhaar linked to an active mobile number for biometric e-KYC verification at your nearest CSC center."
+            : "Ensure your Udyam Registration certificate, PAN, and last 6 months' bank statements match your business address.";
 
     if (isHindi) {
-      return `### 📄 ${scheme.shortName} के लिए आवश्यक दस्तावेजों की चेकलिस्ट
-इस योजना में बैंक लोन एवं सब्सिडी प्राप्त करने के लिए निम्नलिखित दस्तावेज तैयार रखें:
-
+      return `### 📄 ${scheme.shortName} के लिए आवश्यक दस्तावेज़
 ${docs}
 
-### 💡 नीति साथी का सुझाव:
-- एक अच्छी **विस्तृत परियोजना रिपोर्ट (DPR)** तैयार रखें जिसमें मशीनरी के कोटेशन स्पष्ट रूप से शामिल हों।
-- यदि आप ग्रामीण सब्सिडी (35%) या विशेष श्रेणी का दावा कर रहे हैं, तो संबंधित ग्राम पंचायत प्रमाण पत्र और जाति प्रमाण पत्र अवश्य संलग्न करें।
+### 💡 सुझाव (${scheme.shortName}):
+- ${schemeTip}
 
-🔗 **सीधा आवेदन पोर्टल:** [यहाँ से ऑनलाइन आवेदन करें](${scheme.applicationUrl})`;
+🔗 **आधिकारिक पोर्टल:** [यहाँ से ऑनलाइन आवेदन करें](${scheme.applicationUrl})`;
     }
 
     if (isHinglish) {
       return `### 📄 Required Documents Checklist for ${scheme.shortName}
-Bank sanction aur subsidy approval ke liye ye documents ready rakhein:
-
 ${docs}
 
-### 💡 Pro-Tip by NITI Saathi:
-- Machinery vendor se GST-registered formal quotation zaroor lein taaki DPR strong bane.
-- Agar aap rural area me hain, toh Gram Panchayat certificate zaroor lagayein taaki maximum 35% subsidy claim ho sake.
+### 💡 Pro-Tip for ${scheme.shortName}:
+- ${schemeTip}
 
-🔗 **Application Link:** [Click here to apply online](${scheme.applicationUrl})`;
+🔗 **Application Link:** [Official Portal par Apply Karein](${scheme.applicationUrl})`;
     }
 
     return `### 📄 Required Documents Checklist for ${scheme.shortName}
-To ensure rapid bank sanction and subsidy release, keep these documents handy:
+Keep these documents ready for **${scheme.schemeName}**:
 
 ${docs}
 
-### 💡 NITI Saathi Expert Advice:
-- Ensure machinery quotations include vendor GSTIN and technical specifications for the DPR.
-- If applying for rural quota (up to 35% grant under PMEGP), obtain the rural demarcation letter from your local Panchayat/Tehsildar.
+### 💡 NITI Saathi Pro-Tip (${scheme.shortName}):
+- ${schemeTip}
 
-🔗 **Application Portal:** [Proceed to Official Portal](${scheme.applicationUrl})`;
+🔗 **Application Portal:** [Proceed to ${scheme.portalSource || "Official Portal"}](${scheme.applicationUrl})`;
   }
 
   private formatApplicationGuide(
@@ -370,15 +1212,14 @@ ${docs}
     const steps = scheme.applicationProcess.map((s, i) => `${i + 1}. ${s}`).join("\n");
 
     if (isHindi) {
-      return `### 🚀 ${scheme.shortName} में आवेदन करने की चरण-दर-चरण प्रक्रिया
+      return `### 🚀 ${scheme.shortName} में आवेदन करने की प्रक्रिया
 
 ${steps}
 
 ---
 - **कार्यान्वयन एजेंसी:** ${scheme.implementingAgency}
-- **आधिकारिक पोर्टल:** [यहाँ क्लिक करके सीधे आवेदन करें](${scheme.applicationUrl})
-
-*क्या आपको किसी विशेष चरण में सहायता चाहिए?*`;
+- **पोर्टल:** ${scheme.portalSource || "आधिकारिक वेबसाइट"}
+- **सीधा लिंक:** [यहाँ क्लिक करके आवेदन करें](${scheme.applicationUrl})`;
     }
 
     if (isHinglish) {
@@ -388,9 +1229,8 @@ ${steps}
 
 ---
 - **Implementing Agency:** ${scheme.implementingAgency}
-- **Official Portal:** [Apply directly online](${scheme.applicationUrl})
-
-*Kisi step me confusion ho toh batayein!*`;
+- **Portal:** ${scheme.portalSource || "Official Website"}
+- **Direct Link:** [Apply directly online](${scheme.applicationUrl})`;
     }
 
     return `### 🚀 Step-by-Step Application Guide for ${scheme.shortName}
@@ -399,9 +1239,8 @@ ${steps}
 
 ---
 - **Implementing Agency:** ${scheme.implementingAgency}
-- **Direct Application Portal:** [Submit Online Application](${scheme.applicationUrl})
-
-*Need clarification on any step or bank selection? Just ask!*`;
+- **Official Portal:** ${scheme.portalSource || "National Portal"}
+- **Direct Application Link:** [Submit Online Application](${scheme.applicationUrl})`;
   }
 
   private formatFinancialBreakdown(
@@ -410,71 +1249,131 @@ ${steps}
     isHindi: boolean,
     isHinglish: boolean
   ): string {
-    // Extract number from query or default to ₹10 Lakhs
-    const match = query.match(/(\d+[\d,]*)/);
-    let amount = 1000000;
-    if (match && match[1]) {
-      const parsed = parseInt(match[1].replace(/,/g, ""), 10);
-      if (parsed > 10000 && parsed < 100000000) {
-        amount = parsed;
-      } else if (parsed <= 100) {
-        amount = parsed * 100000; // e.g. "10" => 10 Lakhs
-      }
+    let amount = Math.min(scheme.fundingRange?.max || 1000000, 1000000);
+    const croreMatch = query.match(/(\d+(?:\.\d+)?)\s*(?:crore|cr)\b/i);
+    const lakhMatch = query.match(/(\d+(?:\.\d+)?)\s*(?:lakh|lakhs|lac|lacs|l)\b/i);
+    const kMatch = query.match(/(\d+(?:\.\d+)?)\s*k\b/i);
+    const rawMatch = query.match(/(?:₹|rs\.?)\s*(\d[\d,]*)/i) || query.match(/\b(\d[\d,]{3,})\b/);
+
+    if (croreMatch && croreMatch[1]) {
+      amount = Math.round(parseFloat(croreMatch[1]) * 10000000);
+    } else if (lakhMatch && lakhMatch[1]) {
+      amount = Math.round(parseFloat(lakhMatch[1]) * 100000);
+    } else if (kMatch && kMatch[1]) {
+      amount = Math.round(parseFloat(kMatch[1]) * 1000);
+    } else if (rawMatch && rawMatch[1]) {
+      const parsed = parseInt(rawMatch[1].replace(/,/g, ""), 10);
+      if (parsed >= 5000 && parsed <= 500000000) amount = parsed;
     }
 
-    const subsidyPercent = scheme.subsidyPercentage || 25;
-    const subsidyAmount = Math.round((amount * subsidyPercent) / 100);
-    const ownContribution = Math.round(amount * 0.05); // 5% own
-    const bankLoan = amount - ownContribution;
+    if (!scheme.subsidyPercentage) {
+      const maxCap = scheme.fundingRange?.max || 1000000;
+      const capped = Math.min(amount, maxCap);
+      const capNote = amount > maxCap
+        ? `\n> ⚠️ Note: Your entered budget (₹${amount.toLocaleString("en-IN")}) exceeds ${scheme.shortName}'s cap of **₹${maxCap.toLocaleString("en-IN")}**. Showing max eligible support below.`
+        : "";
+
+      if (scheme.slug === "pm-mudra") {
+        const tier =
+          capped <= 50000 ? "Shishu (up to ₹50,000)"
+          : capped <= 500000 ? "Kishore (₹50,000 – ₹5 Lakhs)"
+          : "Tarun / Tarun Plus (₹5 Lakhs – ₹20 Lakhs)";
+        return `### 💰 ${scheme.shortName} Financing Estimate for ₹${amount.toLocaleString("en-IN")}${capNote}
+
+- **Eligible MUDRA Category:** **${tier}**
+- **Sanctionable Collateral-Free Loan:** **₹${capped.toLocaleString("en-IN")}**
+- **Collateral Needed:** ₹0 (Backed by NCGTC Guarantee)
+- **Subsidy Type:** Credit-guarantee micro loan (no direct capital subsidy; use **PMEGP** or **PMFME** if you want a 25–35% subsidy).
+
+🔗 **Apply Now:** [Open JanSamarth Portal](${scheme.applicationUrl})`;
+      }
+
+      if (scheme.slug === "standup-india") {
+        const loan85 = Math.round(capped * 0.85);
+        const margin15 = capped - loan85;
+        return `### 💰 ${scheme.shortName} Composite Loan Breakdown for ₹${amount.toLocaleString("en-IN")}${capNote}
+
+| Component | Share | Amount (₹) |
+| :--- | :---: | :--- |
+| **Composite Bank Loan** | Up to 85% | ₹${loan85.toLocaleString("en-IN")} |
+| **Promoter Margin Money** | Min 15% (can converge with state subsidy) | ₹${margin15.toLocaleString("en-IN")} |
+| **Repayment Tenure** | Up to 7 Years | Includes up to 18-month moratorium |
+
+🔗 **Apply Now:** [Open StandUpMitra Portal](${scheme.applicationUrl})`;
+      }
+
+      if (scheme.slug === "cgtmse") {
+        const coverPct = capped <= 500000 ? 85 : 75;
+        const guaranteeAmt = Math.round((capped * coverPct) / 100);
+        return `### 💰 ${scheme.shortName} Credit Guarantee Breakdown for ₹${amount.toLocaleString("en-IN")}${capNote}
+
+| Component | Coverage | Amount (₹) |
+| :--- | :---: | :--- |
+| **Collateral-Free Term / WC Loan** | 100% Bank Credit | ₹${capped.toLocaleString("en-IN")} |
+| **CGTMSE Guarantee Cover** | ${coverPct}%–85% (up to 85% for Micro/Women/SC-ST) | ₹${guaranteeAmt.toLocaleString("en-IN")} |
+| **Property Collateral Required** | 0% | ₹0 |
+
+🔗 **Apply Now:** [Open CGTMSE Portal](${scheme.applicationUrl})`;
+      }
+
+      return `### 💰 ${scheme.shortName} Support Estimate for ₹${amount.toLocaleString("en-IN")}${capNote}
+
+- **Maximum Eligible Support:** Up to **₹${maxCap.toLocaleString("en-IN")}**
+- **Key Structure:**
+${scheme.benefitsSummary.map((b) => `  - ${b}`).join("\n")}
+
+🔗 **Official Portal:** [Proceed to ${scheme.portalSource || "Portal"}](${scheme.applicationUrl})`;
+    }
+
+    const maxEligible = scheme.fundingRange?.max || amount;
+    const effectiveCost = Math.min(amount, maxEligible);
+    const subsidyPercent = scheme.subsidyPercentage;
+    const subsidyAmount = Math.round((effectiveCost * subsidyPercent) / 100);
+    const ownContribution = Math.round(effectiveCost * 0.05);
+    const bankLoan = effectiveCost - ownContribution;
+    const capWarning = amount > maxEligible
+      ? `\n> ⚠️ Note: ${scheme.shortName} caps eligible project cost at **₹${maxEligible.toLocaleString("en-IN")}**. Calculations below reflect the maximum eligible ceiling.\n`
+      : "";
 
     if (isHindi) {
-      return `### 💰 ${scheme.shortName} सब्सिडी एवं ऋण वित्तीय गणना
-यदि आपके व्यवसाय का कुल अनुमानित बजट **₹${amount.toLocaleString("en-IN")}** है:
+      return `### 💰 ${scheme.shortName} सब्सिडी एवं ऋण गणना
+यदि आपके व्यवसाय की परियोजना लागत **₹${amount.toLocaleString("en-IN")}** है:${capWarning}
 
-| वित्तीय मद (Item) | विवरण | राशि (Amount) |
+| वित्तीय मद | विवरण | राशि (₹) |
 | :--- | :--- | :--- |
-| **कुल परियोजना लागत** | Total Project Cost | ₹${amount.toLocaleString("en-IN")} |
-| **सरकारी पूंजीगत सब्सिडी** | ${subsidyPercent}% Grant (वापस नहीं करनी) | ₹${subsidyAmount.toLocaleString("en-IN")} |
-| **उद्यमी का अंशदान** | 5% to 10% Own Contribution | ₹${ownContribution.toLocaleString("en-IN")} |
-| **बैंक टर्म लोन** | Bank Finance | ₹${bankLoan.toLocaleString("en-IN")} |
+| **पात्र परियोजना लागत** | Eligible Project Cost | ₹${effectiveCost.toLocaleString("en-IN")} |
+| **सरकारी सब्सिडी** | ${subsidyPercent}% (वापस नहीं करनी) | ₹${subsidyAmount.toLocaleString("en-IN")} |
+| **स्वयं का अंशदान** | 5% - 10% Own Contribution | ₹${ownContribution.toLocaleString("en-IN")} |
+| **बैंक ऋण** | Term Loan + Working Capital | ₹${bankLoan.toLocaleString("en-IN")} |
 
-### 💡 महत्वपूर्ण तथ्य:
-सरकारी सब्सिडी राशि सीधे आपके बैंक खाते में 'मार्जिन मनी' के रूप में जमा की जाती है और 3 वर्ष की संतोषजनक इकाई संचालन के बाद आपके ऋण खाते में स्थायी रूप से समायोजित हो जाती है!
-
-🔗 **ऑनलाइन आवेदन करें:** [यहाँ क्लिक करें](${scheme.applicationUrl})`;
+🔗 **ऑनलाइन आवेदन करें:** [${scheme.portalSource || "आधिकारिक पोर्टल"}](${scheme.applicationUrl})`;
     }
 
     if (isHinglish) {
       return `### 💰 ${scheme.shortName} Subsidy & Loan Calculation
-Agar aapka projected business budget **₹${amount.toLocaleString("en-IN")}** hai:
+Agar aapka business budget **₹${amount.toLocaleString("en-IN")}** hai:${capWarning}
 
 | Financial Head | Percentage | Amount (₹) |
 | :--- | :---: | :--- |
-| **Total Project Cost** | 100% | ₹${amount.toLocaleString("en-IN")} |
-| **Govt Capital Subsidy** | ${subsidyPercent}% (Non-refundable) | ₹${subsidyAmount.toLocaleString("en-IN")} |
-| **Your Own Contribution** | 5% | ₹${ownContribution.toLocaleString("en-IN")} |
-| **Bank Term Loan** | 95% | ₹${bankLoan.toLocaleString("en-IN")} |
+| **Eligible Project Cost** | 100% | ₹${effectiveCost.toLocaleString("en-IN")} |
+| **Govt Subsidy** | ${subsidyPercent}% (Non-refundable) | ₹${subsidyAmount.toLocaleString("en-IN")} |
+| **Your Own Contribution** | 5% - 10% | ₹${ownContribution.toLocaleString("en-IN")} |
+| **Bank Loan** | 90% - 95% | ₹${bankLoan.toLocaleString("en-IN")} |
 
-### 💡 Key Takeaway:
-Govt subsidy aapke bank account me 'Margin Money TDR' ke roop me aati hai, jisse aapka interest burden aur monthly EMI drastically kam ho jata hai!
-
-🔗 **Portal Link:** [Official Website par Apply Karein](${scheme.applicationUrl})`;
+🔗 **Apply Now:** [${scheme.portalSource || "Official Portal"}](${scheme.applicationUrl})`;
     }
 
     return `### 💰 Estimated Subsidy & Loan Breakdown for ${scheme.shortName}
-For a projected enterprise investment of **₹${amount.toLocaleString("en-IN")}**:
+For a projected enterprise budget of **₹${amount.toLocaleString("en-IN")}**:${capWarning}
 
 | Financing Component | Allocation | Estimated Amount (₹) |
 | :--- | :---: | :--- |
-| **Total Project Cost** | 100% | ₹${amount.toLocaleString("en-IN")} |
-| **Government Capital Grant** | ${subsidyPercent}% (Non-Repayable) | ₹${subsidyAmount.toLocaleString("en-IN")} |
-| **Promoter's Equity (Own)** | 5% - 10% | ₹${ownContribution.toLocaleString("en-IN")} |
-| **Bank Term Loan** | 90% - 95% | ₹${bankLoan.toLocaleString("en-IN")} |
+| **Eligible Project Cost** | 100% | ₹${effectiveCost.toLocaleString("en-IN")} |
+| **Government Subsidy / Grant** | ${subsidyPercent}% (Non-Repayable) | ₹${subsidyAmount.toLocaleString("en-IN")} |
+| **Promoter's Own Contribution** | 5% - 10% | ₹${ownContribution.toLocaleString("en-IN")} |
+| **Bank Loan** | 90% - 95% | ₹${bankLoan.toLocaleString("en-IN")} |
 
-### 💡 How the Subsidy Works:
-The government subsidy is credited directly to the borrower's account as Margin Money and locked in a Term Deposit Receipt for 3 years, after which it permanently reduces the principal loan balance!
-
-🔗 **Apply Now:** [Proceed to Official Portal](${scheme.applicationUrl})`;
+🔗 **Apply Now:** [Proceed to ${scheme.portalSource || "Official Portal"}](${scheme.applicationUrl})`;
   }
 }
 

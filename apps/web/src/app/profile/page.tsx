@@ -8,6 +8,7 @@ import { useProfileStore } from "@/lib/profileStore";
 import { getRecommendedSchemes } from "@/lib/eligibilityEngine";
 import { LocationPicker } from "@/components/onboarding/LocationPicker";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { BorderBeamCard } from "@/components/effects/InteractiveEffects";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -33,8 +34,7 @@ import {
   Save, 
   ShieldCheck, 
   Search,
-  ExternalLink,
-  MessageSquare
+  ExternalLink
 } from "lucide-react";
 import { toast } from "sonner";
 import { EntrepreneurProfile, SocialCategory, BusinessStage, EnterpriseType, AreaType, SupportedLanguage } from "@niti-ai/types";
@@ -106,7 +106,7 @@ export default function UserProfilePage() {
                 </Button>
               </Link>
               <Link href="/chat">
-                <Button variant="ghost" size="sm" leftIcon={<MessageSquare className="w-4 h-4" />}>
+                <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-4 h-4" />}>
                   AI Advisor
                 </Button>
               </Link>

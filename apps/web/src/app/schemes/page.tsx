@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { SCHEMES_DATABASE } from "@/lib/schemesData";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { BorderBeamCard, LiveThinkingOrb } from "@/components/effects/InteractiveEffects";
 import { InfrastructureStatusModal } from "@/components/infrastructure/InfrastructureStatusModal";
 import { Button } from "@/components/ui/Button";
@@ -130,7 +131,7 @@ export default function SchemesExplorerPage() {
               </Button>
             </Link>
             <Link href="/chat">
-              <Button variant="primary" size="sm" rightIcon={<Sparkles className="w-3.5 h-3.5" />}>
+              <Button variant="primary" size="sm" rightIcon={<AiCoreIcon className="w-4 h-4" />}>
                 Ask NITI Saathi
               </Button>
             </Link>

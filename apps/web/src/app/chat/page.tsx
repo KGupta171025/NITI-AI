@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth/AuthGuard";
@@ -9,12 +9,12 @@ import { useProfileStore } from "@/lib/profileStore";
 import { ragAssistant } from "@/lib/ragAssistant";
 import { MarkdownMessage } from "@/components/chat/MarkdownMessage";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { LiveThinkingOrb, VoiceChatInput } from "@/components/effects/InteractiveEffects";
 import { Button } from "@/components/ui/Button";
 import { ChatMessage } from "@niti-ai/types";
 import { 
   Sparkles, 
-  Bot, 
   User, 
   ArrowLeft, 
   ShieldCheck,
@@ -28,7 +28,13 @@ function ChatAssistantContent() {
   const initialQuery = searchParams.get("q");
 
   const { user } = useAuthStore();
-  const { profile } = useProfileStore();
+  const { profile, loadProfile } = useProfileStore();
+
+  useEffect(() => {
+    if (user?.uid) {
+      loadProfile(user.uid);
+    }
+  }, [user?.uid, loadProfile]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -42,37 +48,48 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
 ### 💡 How can I assist your business journey today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       suggestions: [
-        "Which scheme gives 35% subsidy for manufacturing?",
-        "How can women entrepreneurs get ₹10L - ₹1Cr loan?",
-        "Documents required for PMEGP loan",
+        "Which schemes am I eligible for based on my profile?",
+        "Compare PMEGP vs Mudra loan",
+        "Documents required for PM Vishwakarma",
         "Calculate subsidy for ₹15 Lakhs project"
       ]
     }
   ]);
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  const processedInitialQueryRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     if (initialQuery && initialQuery.trim() !== "") {
       const q = initialQuery.trim();
+      if (processedInitialQueryRef.current === q) return;
+      processedInitialQueryRef.current = q;
+
       const userMessage: ChatMessage = {
         id: "user-" + Date.now(),
         role: "user",
         content: q,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
-      setMessages((prev) => [...prev, userMessage]);
+      const updatedHistory = [...messagesRef.current, userMessage];
+      setMessages(updatedHistory);
       setIsTyping(true);
 
       const timer = setTimeout(() => {
         const assistantResponse = ragAssistant.generateResponse(
           q,
-          messages,
-          profile.preferredLanguage || "en"
+          updatedHistory,
+          profile.preferredLanguage || "en",
+          profile
         );
         setMessages((prev) => [...prev, assistantResponse]);
         setIsTyping(false);
-      }, 500);
+      }, 450);
 
       return () => clearTimeout(timer);
     }
@@ -81,7 +98,7 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
 
   const handleSendMessage = (textToSend?: string) => {
     const query = (textToSend !== undefined ? textToSend : inputText).trim();
-    if (!query) return;
+    if (!query || isTyping) return;
 
     const userMessage: ChatMessage = {
       id: "user-" + Date.now(),
@@ -90,19 +107,21 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    const updatedHistory = [...messagesRef.current, userMessage];
+    setMessages(updatedHistory);
     setInputText("");
     setIsTyping(true);
 
     setTimeout(() => {
       const assistantResponse = ragAssistant.generateResponse(
         query,
-        messages,
-        profile.preferredLanguage || "en"
+        updatedHistory,
+        profile.preferredLanguage || "en",
+        profile
       );
       setMessages((prev) => [...prev, assistantResponse]);
       setIsTyping(false);
-    }, 450);
+    }, 400);
   };
 
   const handleClearChat = () => {
@@ -184,7 +203,7 @@ Conversation refreshed. What scheme, loan, or subsidy would you like to explore 
             >
               {msg.role === "assistant" && (
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-500/20 to-teal-500/20 border border-brand-500/30 flex items-center justify-center text-brand-300 shrink-0 mt-1 shadow-glow-sm">
-                  <Bot className="w-5 h-5" />
+                  <AiCoreIcon className="w-5 h-5" />
                 </div>
               )}
 

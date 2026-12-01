@@ -13,10 +13,10 @@ import {
   Search, 
   ShieldCheck, 
   ChevronRight,
-  Sparkles,
   Server
 } from "lucide-react";
 import { InfrastructureStatusModal } from "@/components/infrastructure/InfrastructureStatusModal";
+import { AiCoreIcon } from "@/components/ui/BrandIcons";
 
 interface UserMenuProps {
   showInfrastructureOption?: boolean;
@@ -192,7 +192,7 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
             >
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-300 flex items-center justify-center border border-indigo-500/20 group-hover:scale-105 transition-transform">
-                  <Sparkles className="w-4 h-4" />
+                  <AiCoreIcon className="w-4 h-4" />
                 </div>
                 <div>
                   <span className="font-medium text-slate-100 block">NITI Saathi AI Chat</span>
