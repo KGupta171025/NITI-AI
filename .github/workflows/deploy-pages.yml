@@ -7,34 +7,20 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  verify-redirect:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Add .nojekyll
-        run: touch github-pages/.nojekyll
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: github-pages
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Verify GitHub Pages redirect configuration
+        run: |
+          test -f .nojekyll
+          test -f index.html
+          test -f 404.html
+          grep -q "https://niti--ai.web.app" index.html
+          grep -q "https://niti--ai.web.app" 404.html
+          grep -q "https://niti--ai.web.app" github-pages/index.html
+          echo "GitHub Pages redirect to https://niti--ai.web.app verified."
