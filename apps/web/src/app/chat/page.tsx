@@ -7,6 +7,8 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { useAuthStore } from "@/lib/authStore";
 import { useProfileStore } from "@/lib/profileStore";
 import { ragAssistant } from "@/lib/ragAssistant";
+import { useSchemesStore } from "@/lib/schemesStore";
+import { ensureAutoSchemeSync, syncLatestSchemes } from "@/lib/liveSchemeSync";
 import { MarkdownMessage } from "@/components/chat/MarkdownMessage";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { AiCoreIcon } from "@/components/ui/BrandIcons";
@@ -22,6 +24,7 @@ import {
   ExternalLink,
   MessageSquare
 } from "lucide-react";
+import { toast } from "sonner";
 
 function ChatAssistantContent() {
   const searchParams = useSearchParams();
@@ -29,12 +32,19 @@ function ChatAssistantContent() {
 
   const { user } = useAuthStore();
   const { profile, loadProfile } = useProfileStore();
+  const { schemes, isSyncing } = useSchemesStore();
 
   useEffect(() => {
     if (user?.uid) {
       loadProfile(user.uid);
     }
+    ensureAutoSchemeSync();
   }, [user?.uid, loadProfile]);
+
+  const handleSyncLatestInChat = async () => {
+    const res = await syncLatestSchemes(true);
+    toast.success(`Synced ${res.totalSchemes} live schemes & ${res.bulletinsCount} policy bulletins!`);
+  };
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -48,9 +58,9 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
 ### 💡 How can I assist your business journey today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       suggestions: [
+        "What are the latest 2026 schemes?",
         "Which schemes am I eligible for based on my profile?",
         "Compare PMEGP vs Mudra loan",
-        "Documents required for PM Vishwakarma",
         "Calculate subsidy for ₹15 Lakhs project"
       ]
     }
@@ -96,7 +106,7 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery]);
 
-  const handleSendMessage = (textToSend?: string) => {
+  const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend !== undefined ? textToSend : inputText).trim();
     if (!query || isTyping) return;
 
@@ -112,6 +122,10 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
     setInputText("");
     setIsTyping(true);
 
+    if (/\b(latest|newest|recent|new schemes|2026|live update|sync|taza|nayi)\b/i.test(query)) {
+      await syncLatestSchemes(true);
+    }
+
     setTimeout(() => {
       const assistantResponse = ragAssistant.generateResponse(
         query,
@@ -121,7 +135,7 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
       );
       setMessages((prev) => [...prev, assistantResponse]);
       setIsTyping(false);
-    }, 400);
+    }, 350);
   };
 
   const handleClearChat = () => {
@@ -172,6 +186,15 @@ Conversation refreshed. What scheme, loan, or subsidy would you like to explore 
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSyncLatestInChat}
+              loading={isSyncing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-teal-400 ${isSyncing ? "animate-spin" : ""}`} />}
+            >
+              {isSyncing ? "Syncing..." : `Live Sync (${schemes.length})`}
+            </Button>
             <Link href="/schemes">
               <Button variant="ghost" size="sm">
                 Directory

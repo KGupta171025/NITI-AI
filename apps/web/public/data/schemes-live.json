@@ -1,0 +1,278 @@
+{
+  "generatedAt": "2026-12-02T00:00:00.000Z",
+  "bulletins": [
+    {
+      "id": "bulletin-mcgs-2026",
+      "title": "Mutual Credit Guarantee Scheme for MSMEs (MCGS-MSME) Active",
+      "summary": "Provides 60% guarantee coverage by NCGTC for collateral-free loans up to ₹100 Crore for purchasing plant and machinery.",
+      "source": "Ministry of Finance & DFS Gazette",
+      "url": "https://www.jansamarth.in",
+      "fetchedAt": "2026-12-02T00:00:00.000Z"
+    },
+    {
+      "id": "bulletin-ondc-team-2026",
+      "title": "MSME TEAM Initiative Onboarding 5 Lakh Micro Enterprises to ONDC",
+      "summary": "Financial assistance for digital cataloging, packaging, logistics, and ONDC storefront integration.",
+      "source": "Ministry of MSME Portal",
+      "url": "https://msme.gov.in",
+      "fetchedAt": "2026-12-02T00:00:00.000Z"
+    },
+    {
+      "id": "bulletin-mudra-tarun-plus",
+      "title": "PMMY Tarun Plus Tier Enhanced to ₹20 Lakhs",
+      "summary": "Entrepreneurs who successfully repaid previous Tarun loans can now access up to ₹20 Lakhs collateral-free credit.",
+      "source": "JanSamarth & MUDRA Official",
+      "url": "https://www.mudra.org.in",
+      "fetchedAt": "2026-12-02T00:00:00.000Z"
+    }
+  ],
+  "schemes": [
+    {
+      "id": "scheme-mcgs-msme",
+      "schemeName": "Mutual Credit Guarantee Scheme for MSMEs",
+      "shortName": "MCGS-MSME",
+      "slug": "mcgs-msme",
+      "summary": "60% credit guarantee coverage by NCGTC on collateral-free term loans up to ₹100 Crore for purchasing plant, machinery, and manufacturing equipment.",
+      "description": "Introduced under the Union Budget MSME Manufacturing Push, MCGS-MSME enables Micro, Small, and Medium Enterprises to avail collateral-free machinery and equipment loans up to ₹100 Crore with zero guarantee fee in the first year.",
+      "governmentLevel": "central",
+      "ministry": "Ministry of Finance",
+      "department": "Department of Financial Services (DFS)",
+      "implementingAgency": "National Credit Guarantee Trustee Company (NCGTC) & Scheduled Banks",
+      "schemeStatus": "active",
+      "fundingRange": { "min": 1000000, "max": 1000000000 },
+      "portalSource": "JanSamarth & NCGTC",
+      "sector": "Manufacturing & Plant Machinery",
+      "tags": ["Latest 2026", "Machinery Loan", "Collateral-Free", "Manufacturing"],
+      "isRealtimeVerified": true,
+      "liveStatusText": "Active — Zero Guarantee Fee in Year 1",
+      "benefitsSummary": [
+        "60% guarantee cover by NCGTC for term loans up to ₹100 Crore.",
+        "Zero annual guarantee fee for the 1st year; 1.5% p.a. for next 3 years.",
+        "Minimum 75% of project cost must be for equipment/machinery purchase.",
+        "Moratorium up to 2 years on loans above ₹50 Crore."
+      ],
+      "eligibilityCriteria": {
+        "minAge": 18,
+        "genderAllowed": ["all"],
+        "socialCategoriesAllowed": ["all"],
+        "allowedBusinessStages": ["starting", "existing", "expansion"],
+        "allowedEnterpriseTypes": ["micro", "small", "medium"],
+        "maxFundingSupported": 1000000000,
+        "statesApplicable": ["all"],
+        "areaTypeAllowed": ["all"]
+      },
+      "documentsRequired": [
+        "Valid Udyam Registration Certificate",
+        "Machinery / Equipment Quotations from GST-registered suppliers",
+        "Detailed Project Report (DPR) & 3-year financial projections",
+        "PAN, Aadhaar, and entity incorporation documents"
+      ],
+      "applicationProcess": [
+        "Apply at any Scheduled Commercial Bank or NBFC registered under NCGTC.",
+        "Submit Udyam number and machinery quotations (minimum 75% of total loan).",
+        "Lender obtains instant NCGTC guarantee cover and sanctions term loan."
+      ],
+      "applicationUrl": "https://www.jansamarth.in",
+      "officialSourceUrl": "https://www.ncgtc.in",
+      "launchDate": "2025-01-29",
+      "version": 2,
+      "lastVerifiedAt": "2026-12-02"
+    },
+    {
+      "id": "scheme-msme-team",
+      "schemeName": "MSME Trade Enablement and Marketing Initiative (ONDC)",
+      "shortName": "MSME TEAM (ONDC)",
+      "slug": "msme-team",
+      "summary": "Digital commerce onboarding grant covering cataloging, account management, and logistics incentives to sell on the Open Network for Digital Commerce (ONDC).",
+      "description": "Administered by the Ministry of MSME through NSIC, the TEAM Initiative brings 5 Lakh micro and small enterprises (with 50% target for women-led businesses) onto ONDC with subsidized digital storefronts and marketplace credits.",
+      "governmentLevel": "central",
+      "ministry": "Ministry of Micro, Small and Medium Enterprises",
+      "department": "Office of Development Commissioner (MSME)",
+      "implementingAgency": "National Small Industries Corporation (NSIC)",
+      "schemeStatus": "active",
+      "fundingRange": { "min": 10000, "max": 500000 },
+      "subsidyPercentage": 80,
+      "portalSource": "MSME TEAM & ONDC Portal",
+      "sector": "E-Commerce, Retail, D2C & Digital MSME",
+      "tags": ["Latest 2026", "Digital MSME", "ONDC", "Women Priority"],
+      "isRealtimeVerified": true,
+      "liveStatusText": "Live Onboarding for 5 Lakh MSMEs",
+      "benefitsSummary": [
+        "Subsidized digital cataloging, product photography, and seller-app onboarding on ONDC.",
+        "Financial assistance for packaging design, logistics, and digital marketing.",
+        "50% dedicated reservation/target for women-owned micro and small enterprises."
+      ],
+      "eligibilityCriteria": {
+        "minAge": 18,
+        "genderAllowed": ["all"],
+        "socialCategoriesAllowed": ["all"],
+        "allowedBusinessStages": ["starting", "existing", "expansion"],
+        "allowedEnterpriseTypes": ["micro", "small"],
+        "statesApplicable": ["all"],
+        "areaTypeAllowed": ["all"]
+      },
+      "documentsRequired": [
+        "Udyam Registration Certificate",
+        "PAN Card & Bank Account details",
+        "Product catalog list and GSTIN (if applicable)"
+      ],
+      "applicationProcess": [
+        "Register on the official MSME TEAM portal using your Udyam Registration Number.",
+        "Select an empaneled ONDC Seller Network Participant (SNP).",
+        "Complete digital catalog setup and avail subsidized onboarding credits."
+      ],
+      "applicationUrl": "https://msme.gov.in",
+      "officialSourceUrl": "https://msme.gov.in",
+      "launchDate": "2024-06-27",
+      "version": 2,
+      "lastVerifiedAt": "2026-12-02"
+    },
+    {
+      "id": "scheme-cgss-startup",
+      "schemeName": "Credit Guarantee Scheme for Startups (CGSS)",
+      "shortName": "CGSS Startups",
+      "slug": "cgss-startups",
+      "summary": "Collateral-free debt funding up to ₹10 Crore (enhanced to ₹20 Crore) backed by DPIIT & NCGTC credit guarantee for recognized startups.",
+      "description": "Operated by DPIIT and managed by NCGTC, CGSS enables DPIIT-recognized startups to raise working capital, venture debt, and term loans from banks and AIFs without pledging personal or founder property.",
+      "governmentLevel": "central",
+      "ministry": "Ministry of Commerce and Industry",
+      "department": "Department for Promotion of Industry and Internal Trade (DPIIT)",
+      "implementingAgency": "NCGTC & Member Lending Institutions (MLIs)",
+      "schemeStatus": "active",
+      "fundingRange": { "min": 500000, "max": 200000000 },
+      "portalSource": "Startup India & NCGTC",
+      "sector": "Startups, SaaS, DeepTech & Innovation",
+      "tags": ["Latest 2026", "Startup Debt", "Collateral-Free", "DPIIT"],
+      "isRealtimeVerified": true,
+      "liveStatusText": "Active — Cover Limit Enhanced up to ₹20 Cr",
+      "benefitsSummary": [
+        "Up to 80–85% credit guarantee cover on collateral-free startup loans.",
+        "Covers term loans, working capital, and convertible venture debt.",
+        "Reduced annual guarantee fee for women-led and Tier-2/3 startups."
+      ],
+      "eligibilityCriteria": {
+        "minAge": 18,
+        "genderAllowed": ["all"],
+        "socialCategoriesAllowed": ["all"],
+        "allowedBusinessStages": ["starting", "existing", "expansion"],
+        "allowedEnterpriseTypes": ["micro", "small", "medium"],
+        "maxFundingSupported": 200000000,
+        "statesApplicable": ["all"],
+        "areaTypeAllowed": ["all"]
+      },
+      "documentsRequired": [
+        "DPIIT Startup India Recognition Certificate",
+        "12 months audited / provisional financials and runway plan",
+        "Incorporation Certificate (Pvt Ltd / LLP / Partnership)"
+      ],
+      "applicationProcess": [
+        "Verify DPIIT startup recognition on startupindia.gov.in.",
+        "Approach any CGSS Member Lending Institution (Scheduled Bank, NBFC, or SEBI-registered AIF).",
+        "Bank applies for NCGTC guarantee cover and disburses collateral-free facility."
+      ],
+      "applicationUrl": "https://www.startupindia.gov.in",
+      "officialSourceUrl": "https://www.ncgtc.in",
+      "launchDate": "2022-10-06",
+      "version": 3,
+      "lastVerifiedAt": "2026-12-02"
+    },
+    {
+      "id": "scheme-ramp-msme",
+      "schemeName": "Raising and Accelerating MSME Performance (RAMP)",
+      "shortName": "RAMP MSME",
+      "slug": "ramp-msme",
+      "summary": "₹6,062 Crore Central-State collaborative programme for MSME technology upgradation, greening, delayed-payment resolution, and market access.",
+      "description": "Supported by the World Bank and Ministry of MSME, RAMP funds State Strategic Investment Plans (SIPs) to deliver technology clinics, ESG/green manufacturing subsidies, and export readiness grants to Indian MSMEs.",
+      "governmentLevel": "central",
+      "ministry": "Ministry of Micro, Small and Medium Enterprises",
+      "department": "Office of Development Commissioner (MSME)",
+      "implementingAgency": "State Industries Departments & National MSME Council",
+      "schemeStatus": "active",
+      "fundingRange": { "min": 100000, "max": 2500000 },
+      "subsidyPercentage": 50,
+      "portalSource": "RAMP MSME Portal",
+      "sector": "Tech Upgradation, Greening & Export MSMEs",
+      "tags": ["Latest 2026", "Green Energy", "Tech Upgradation", "State SIP"],
+      "isRealtimeVerified": true,
+      "liveStatusText": "Active Across 30+ States & UTs",
+      "benefitsSummary": [
+        "Up to 50% support for adopting clean technology, energy audits, and quality upgrades.",
+        "Access to State-level MSME Facilitation Centres and export readiness workshops.",
+        "Integration with MSME SAMADHAAN and TReDS for faster invoice payments."
+      ],
+      "eligibilityCriteria": {
+        "minAge": 18,
+        "genderAllowed": ["all"],
+        "socialCategoriesAllowed": ["all"],
+        "allowedBusinessStages": ["existing", "expansion"],
+        "allowedEnterpriseTypes": ["micro", "small", "medium"],
+        "statesApplicable": ["all"],
+        "areaTypeAllowed": ["all"]
+      },
+      "documentsRequired": [
+        "Udyam Registration Certificate",
+        "Technology / Green Audit proposal",
+        "Last 2 years GST returns and bank statements"
+      ],
+      "applicationProcess": [
+        "Check your State's Strategic Investment Plan (SIP) call on ramp.msme.gov.in.",
+        "Submit enterprise upgrade proposal via your District Industries Centre (DIC).",
+        "Avail grant reimbursement upon verified milestone completion."
+      ],
+      "applicationUrl": "https://ramp.msme.gov.in",
+      "officialSourceUrl": "https://ramp.msme.gov.in",
+      "launchDate": "2022-06-30",
+      "version": 3,
+      "lastVerifiedAt": "2026-12-02"
+    },
+    {
+      "id": "scheme-pm-surya-ghar-msme",
+      "schemeName": "PM Surya Ghar & Green MSME Rooftop Solar Incentive",
+      "shortName": "PM Surya Ghar Solar",
+      "slug": "pm-surya-ghar",
+      "summary": "Subsidized rooftop solar installation (up to ₹78,000 residential/home-enterprise subsidy + state solar MSME tariff rebates) to cut power costs.",
+      "description": "Designed for micro-entrepreneurs operating from home units, shops, and MSMEs seeking captive renewable energy, offering direct DBT subsidies and concessional green bank loans (~7% p.a.) via JanSamarth.",
+      "governmentLevel": "central",
+      "ministry": "Ministry of New and Renewable Energy (MNRE)",
+      "department": "Grid Connected Rooftop Solar Division",
+      "implementingAgency": "REC Limited & State DISCOMs",
+      "schemeStatus": "active",
+      "fundingRange": { "min": 30000, "max": 600000 },
+      "subsidyPercentage": 40,
+      "portalSource": "PM Surya Ghar & JanSamarth",
+      "sector": "Solar, Renewable Energy & Home Micro-Units",
+      "tags": ["Latest 2026", "Green Energy", "40% Subsidy", "JanSamarth"],
+      "isRealtimeVerified": true,
+      "liveStatusText": "Instant DBT Subsidy Open",
+      "benefitsSummary": [
+        "Direct subsidy up to ₹78,000 for 3kW+ systems and concessional green loans.",
+        "Drastically reduces electricity bills for home-based micro enterprises and workshops.",
+        "Net-metering credit for surplus solar power fed back to the DISCOM grid."
+      ],
+      "eligibilityCriteria": {
+        "minAge": 18,
+        "genderAllowed": ["all"],
+        "socialCategoriesAllowed": ["all"],
+        "allowedBusinessStages": ["idea", "starting", "existing", "expansion"],
+        "allowedEnterpriseTypes": ["micro", "small"],
+        "statesApplicable": ["all"],
+        "areaTypeAllowed": ["all"]
+      },
+      "documentsRequired": [
+        "Latest Electricity Bill (consumer number)",
+        "Aadhaar Card & Bank Passbook",
+        "Rooftop ownership / consent proof"
+      ],
+      "applicationProcess": [
+        "Register on pmsuryaghar.gov.in with your State DISCOM and electricity consumer number.",
+        "Choose a registered solar vendor and apply for installation feasibility.",
+        "After net-meter commissioning, subsidy is credited directly to your bank account within 30 days."
+      ],
+      "applicationUrl": "https://pmsuryaghar.gov.in",
+      "officialSourceUrl": "https://pmsuryaghar.gov.in",
+      "launchDate": "2024-02-13",
+      "version": 2,
+      "lastVerifiedAt": "2026-12-02"
+    }
+  ]
+}

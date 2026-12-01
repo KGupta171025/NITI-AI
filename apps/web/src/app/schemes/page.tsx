@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { SCHEMES_DATABASE } from "@/lib/schemesData";
+import { useSchemesStore } from "@/lib/schemesStore";
+import { ensureAutoSchemeSync, syncLatestSchemes } from "@/lib/liveSchemeSync";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { BorderBeamCard, LiveThinkingOrb } from "@/components/effects/InteractiveEffects";
@@ -52,15 +53,19 @@ const PORTAL_OPTIONS = [
 ];
 
 export default function SchemesExplorerPage() {
+  const { schemes, bulletins, lastSyncedAt, isSyncing } = useSchemesStore();
   const [search, setSearch] = useState("");
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedPortal, setSelectedPortal] = useState<string>("all");
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [compareList, setCompareList] = useState<string[]>([]);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
 
-  const filteredSchemes = SCHEMES_DATABASE.filter((scheme) => {
+  useEffect(() => {
+    ensureAutoSchemeSync();
+  }, []);
+
+  const filteredSchemes = schemes.filter((scheme) => {
     const q = search.toLowerCase();
     const matchesSearch =
       search === "" ||
@@ -88,16 +93,15 @@ export default function SchemesExplorerPage() {
     return matchesSearch && matchesLevel && matchesCategory && matchesPortal;
   });
 
-  const handleRefreshFeeds = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      toast.success("Synchronized with 5 national portals: All 14 scheme gazettes up to date!");
-    }, 600);
+  const handleRefreshFeeds = async () => {
+    const res = await syncLatestSchemes(true);
+    toast.success(
+      `Live AI Sync complete: ${res.totalSchemes} schemes verified (${res.bulletinsCount} live bulletins)!`
+    );
   };
 
   const toggleCompare = (id: string) => {
-    const scheme = SCHEMES_DATABASE.find((s) => s.id === id);
+    const scheme = schemes.find((s) => s.id === id);
     if (compareList.includes(id)) {
       setCompareList(compareList.filter((item) => item !== id));
       if (scheme) toast.info(`Removed ${scheme.shortName} from comparison`);
@@ -135,7 +139,7 @@ export default function SchemesExplorerPage() {
     setSelectedPortal("all");
   };
 
-  const comparedSchemes = SCHEMES_DATABASE.filter((s) => compareList.includes(s.id));
+  const comparedSchemes = schemes.filter((s) => compareList.includes(s.id));
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -187,21 +191,55 @@ export default function SchemesExplorerPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-xs text-teal-300">
-              <LiveThinkingOrb state="breathing" size={20} theme="dark" />
-              <span>Real-Time Sync Active ({SCHEMES_DATABASE.length} Schemes Verified)</span>
+              <LiveThinkingOrb state={isSyncing ? "searching" : "breathing"} size={20} theme="dark" />
+              <span>
+                {isSyncing
+                  ? "Syncing Live Portals..."
+                  : `Live AI Sync (${schemes.length} Schemes${lastSyncedAt ? ` • ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""})`}
+              </span>
             </div>
             <Button
               variant="secondary"
               size="sm"
               onClick={handleRefreshFeeds}
-              loading={isRefreshing}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              loading={isSyncing}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />}
             >
-              Sync Feeds
+              Sync Live Feeds
             </Button>
             <InfrastructureStatusModal />
           </div>
         </div>
+
+        {/* Live AI Policy Bulletins Strip */}
+        {bulletins.length > 0 && (
+          <div className="glass-card rounded-2xl p-4 border border-teal-500/20 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-teal-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Real-Time AI Policy & Scheme Bulletins
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Auto-refreshes every 5 mins
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {bulletins.slice(0, 3).map((b) => (
+                <a
+                  key={b.id}
+                  href={b.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3 rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-white/10 hover:border-teal-500/30 transition-colors block"
+                >
+                  <span className="text-xs font-semibold text-slate-100 line-clamp-1">{b.title}</span>
+                  <span className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 block">{b.summary}</span>
+                  <span className="text-[10px] text-teal-400 mt-1 block">{b.source}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Selected for Comparison Bar with BorderBeam Glow */}
         {compareList.length > 0 && (

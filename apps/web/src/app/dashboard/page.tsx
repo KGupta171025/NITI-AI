@@ -5,6 +5,8 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { useAuthStore } from "@/lib/authStore";
 import { useProfileStore } from "@/lib/profileStore";
 import { getRecommendedSchemes } from "@/lib/eligibilityEngine";
+import { useSchemesStore } from "@/lib/schemesStore";
+import { ensureAutoSchemeSync, syncLatestSchemes } from "@/lib/liveSchemeSync";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { AiCoreIcon } from "@/components/ui/BrandIcons";
 import { BorderBeamCard, LiveThinkingOrb } from "@/components/effects/InteractiveEffects";
@@ -22,23 +24,32 @@ import {
   IndianRupee,
   AlertTriangle,
   Building2,
-  ExternalLink
+  ExternalLink,
+  RefreshCw
 } from "lucide-react";
+import { toast } from "sonner";
 
 export default function DashboardPage() {
   const { user } = useAuthStore();
   const { profile, loadProfile } = useProfileStore();
+  const { schemes, lastSyncedAt, isSyncing } = useSchemesStore();
 
-  // Load the specific authenticated user's profile on mount/change
+  // Load the specific authenticated user's profile and run regular scheme sync
   useEffect(() => {
     if (user?.uid) {
       loadProfile(user.uid);
     }
+    ensureAutoSchemeSync();
   }, [user?.uid, loadProfile]);
 
+  const handleManualSync = async () => {
+    const res = await syncLatestSchemes(true);
+    toast.success(`Live AI Sync complete: ${res.totalSchemes} verified schemes active!`);
+  };
+
   const recommendedSchemes = useMemo(() => {
-    return getRecommendedSchemes(profile);
-  }, [profile]);
+    return getRecommendedSchemes(profile, schemes);
+  }, [profile, schemes]);
 
   const eligibleCount = useMemo(() => {
     return recommendedSchemes.filter((m) => m.isEligible).length;
@@ -119,6 +130,20 @@ export default function DashboardPage() {
                       Browse All Schemes
                     </Button>
                   </Link>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleManualSync}
+                    loading={isSyncing}
+                    leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />}
+                  >
+                    {isSyncing
+                      ? "Syncing..."
+                      : lastSyncedAt
+                        ? `Live Synced (${schemes.length})`
+                        : "Sync Latest Schemes"}
+                  </Button>
                 </div>
               </div>
             </div>

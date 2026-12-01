@@ -1,5 +1,6 @@
 import { EntrepreneurProfile, SchemeDetail, SchemeMatchResult } from "@niti-ai/types";
 import { SCHEMES_DATABASE } from "@/lib/schemesData";
+import { useSchemesStore } from "@/lib/schemesStore";
 
 /**
  * Deterministic Rule-Based Eligibility & Recommendation Scoring Engine
@@ -103,10 +104,14 @@ export function evaluateSchemeEligibility(
 }
 
 /**
- * Rank Schemes for Given Profile
+ * Rank Schemes for Given Profile (reads live synced schemes when available)
  */
-export function getRecommendedSchemes(profile: Partial<EntrepreneurProfile>): SchemeMatchResult[] {
-  return SCHEMES_DATABASE.map((scheme) => evaluateSchemeEligibility(profile, scheme)).sort(
+export function getRecommendedSchemes(
+  profile: Partial<EntrepreneurProfile>,
+  schemesOverride?: SchemeDetail[]
+): SchemeMatchResult[] {
+  const list = schemesOverride ?? useSchemesStore.getState().schemes ?? SCHEMES_DATABASE;
+  return list.map((scheme) => evaluateSchemeEligibility(profile, scheme)).sort(
     (a, b) => b.matchScore - a.matchScore
   );
 }

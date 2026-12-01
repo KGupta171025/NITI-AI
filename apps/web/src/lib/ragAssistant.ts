@@ -1,11 +1,12 @@
 import { getRecommendedSchemes } from "@/lib/eligibilityEngine";
-import { SCHEMES_DATABASE } from "@/lib/schemesData";
+import { useSchemesStore } from "@/lib/schemesStore";
 import { ChatMessage, EntrepreneurProfile, SchemeDetail } from "@niti-ai/types";
 
 type QueryIntent =
   | "greeting"
   | "gratitude"
   | "identity_help"
+  | "latest_schemes"
   | "list_all"
   | "personal_eligibility"
   | "compare"
@@ -171,6 +172,26 @@ const DIRECT_SLUG_PATTERNS: Array<{ slug: string; patterns: RegExp[] }> = [
   {
     slug: "karnataka-elevate",
     patterns: [/\bkarnataka\b/i, /\belevate\b/i, /\bidea2poc\b/i, /\bbengaluru\b/i, /\bbangalore\b/i, /\bk-tech\b/i]
+  },
+  {
+    slug: "mcgs-msme",
+    patterns: [/\bmcgs\b/i, /\bmutual credit guarantee\b/i, /\b100\s*crore\b/i]
+  },
+  {
+    slug: "msme-team",
+    patterns: [/\bmsme team\b/i, /\bondc\b/i, /\btrade enablement\b/i]
+  },
+  {
+    slug: "cgss-startups",
+    patterns: [/\bcgss\b/i, /\bcredit guarantee scheme for startups\b/i, /\b20\s*crore\b/i]
+  },
+  {
+    slug: "ramp-msme",
+    patterns: [/\bramp\b/i, /\braising and accelerating\b/i]
+  },
+  {
+    slug: "pm-surya-ghar",
+    patterns: [/\bsurya ghar\b/i, /\brooftop solar\b/i, /\bsolar\b/i, /\bmuft bijli\b/i]
   }
 ];
 
@@ -185,7 +206,9 @@ const INDIAN_STATES_OTHER = [
  * 100% Self-Hosted, Privacy-Preserving, Multilingual (English, Hindi, Hinglish).
  */
 export class MultilingualRagAssistant {
-  private schemes: SchemeDetail[] = SCHEMES_DATABASE;
+  private get schemes(): SchemeDetail[] {
+    return useSchemesStore.getState().schemes;
+  }
 
   /**
    * Tokenize and expand query terms (with bilingual Hindi/Hinglish synonyms)
@@ -340,6 +363,11 @@ export class MultilingualRagAssistant {
       return "identity_help";
     }
 
+    if (/\b(latest|newest|recent|new schemes|2026 schemes|2025 schemes|live update|bulletins|nayi yojana|taza|fresh schemes)\b/i.test(q) &&
+        !scored.some((s) => s.directMatch)) {
+      return "latest_schemes";
+    }
+
     if (/\b(all schemes|list all|how many schemes|sabhi yojana|saari yojana|full list|directory|available schemes)\b/i.test(q) &&
         !scored.some((s) => s.directMatch)) {
       return "list_all";
@@ -428,6 +456,9 @@ export class MultilingualRagAssistant {
     }
     if (intent === "identity_help") {
       return this.buildIdentityResponse(isHindiScript, isHinglish);
+    }
+    if (intent === "latest_schemes") {
+      return this.buildLatestSchemesResponse(isHindiScript, isHinglish);
     }
     if (intent === "list_all") {
       return this.buildAllSchemesDirectory(isHindiScript, isHinglish);
@@ -657,8 +688,8 @@ Feel free to ask anytime if you need help comparing schemes, preparing your DPR,
       content,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       suggestions: [
-        "List all 14 verified schemes",
-        "Check schemes matching my profile",
+        `List all ${this.schemes.length} verified schemes`,
+        "What are the latest 2026 schemes?",
         "Compare CGTMSE and Mudra"
       ]
     };
@@ -668,18 +699,18 @@ Feel free to ask anytime if you need help comparing schemes, preparing your DPR,
     const content = isHindi
       ? `### 🤖 नीति साथी (NITI Saathi) के बारे में
 मैं **NITI AI (SIH #92)** का स्व-होस्टेड, गोपनीयता-सुरक्षित बहुभाषी सलाहकार हूँ।
-- **14 सत्यापित केंद्रीय और राज्य योजनाएँ:** PMEGP, Stand-Up India, PM MUDRA, CGTMSE, PM Vishwakarma, SISFS, PMFME, ZED, NSSH और 5 राज्य नीतियाँ।
+- **${this.schemes.length} सत्यापित केंद्रीय और राज्य योजनाएँ:** PMEGP, Stand-Up India, PM MUDRA, CGTMSE, PM Vishwakarma, SISFS, PMFME, ZED, NSSH, MCGS-MSME, ONDC TEAM और 5 राज्य नीतियाँ।
 - **पारदर्शी नियम-आधारित मूल्यांकन:** बिना किसी अनुमान या गलत जानकारी के आधिकारिक राजपत्रों से उत्तर।`
       : isHinglish
         ? `### 🤖 NITI Saathi ke baare me
 Main **NITI AI (SIH #92)** ka self-hosted, privacy-preserving AI Scheme Advisor hoon.
-- **14 Verified Central & State Schemes:** PMEGP, Mudra, Stand-Up India, CGTMSE, PM Vishwakarma, Startup India (SISFS), PMFME, aur state MSME policies.
+- **${this.schemes.length} Verified Central & State Schemes:** PMEGP, Mudra, Stand-Up India, CGTMSE, MCGS-MSME, ONDC TEAM, RAMP, CGSS, PM Surya Ghar aur state MSME policies.
 - **Zero Hallucination:** Saare answers official gazettes aur portals se verified hain.`
         : `### 🤖 About NITI Saathi (NITI AI Advisor)
-I am a **100% self-hosted, privacy-preserving AI scheme advisor** built for **SIH Problem Statement #92**.
+I am a **100% self-hosted, privacy-preserving AI scheme advisor** built for **SIH Problem Statement #92** with **live scheme sync**.
 
 **What I can do for you:**
-1. **Personal Eligibility Audit:** Evaluate your profile (age, gender, category, state, funding need) against 14 Central & State schemes.
+1. **Personal Eligibility Audit:** Evaluate your profile (age, gender, category, state, funding need) against **${this.schemes.length} live-synced Central & State schemes**.
 2. **Side-by-Side Comparisons:** Compare loans, subsidies, and collateral rules between any two schemes.
 3. **Subsidy & Tier Calculations:** Estimate government grant vs. bank loan for your budget.
 4. **Documents & Application Walkthroughs:** Give exact checklists and verified official portal links (JanSamarth, KVIC, StandUpMitra, Startup India).`;
@@ -693,6 +724,49 @@ I am a **100% self-hosted, privacy-preserving AI scheme advisor** built for **SI
         "List all schemes in the database",
         "Which schemes am I eligible for?",
         "Compare PMEGP and Stand-Up India"
+      ]
+    };
+  }
+
+  private buildLatestSchemesResponse(isHindi: boolean, isHinglish: boolean): ChatMessage {
+    const { schemes, bulletins, lastSyncedAt } = useSchemesStore.getState();
+    const latest = [...schemes]
+      .sort((a, b) => (b.lastVerifiedAt || "").localeCompare(a.lastVerifiedAt || ""))
+      .slice(0, 5);
+    const syncLabel = lastSyncedAt
+      ? new Date(lastSyncedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+      : "Live Feed Active";
+
+    const bulletinSection = bulletins.length > 0
+      ? `\n\n### 📰 Live Policy Bulletins\n${bulletins.slice(0, 3).map((b) => `- **${b.title}** (*${b.source}*): ${b.summary}`).join("\n")}`
+      : "";
+
+    const header = isHindi
+      ? `### ⚡ नवीनतम रीयल-टाइम सिंक की गई सरकारी योजनाएँ`
+      : isHinglish
+        ? `### ⚡ Latest Real-Time Synced Government Schemes`
+        : `### ⚡ Latest Real-Time Synced Government Schemes`;
+
+    const content = `${header}
+*Last Synced:* **${syncLabel}** • *Total Verified Schemes:* **${schemes.length}**
+
+${latest.map((s, idx) => `${idx + 1}. **${s.schemeName} (${s.shortName})** — *${s.liveStatusText || "Active"}*\n   - ${s.summary}\n   - **Max Support:** Up to ₹${(s.fundingRange?.max || 0).toLocaleString("en-IN")} | [Apply](${s.applicationUrl})`).join("\n")}${bulletinSection}`;
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      citations: latest.slice(0, 2).map((s) => ({
+        schemeId: s.id,
+        schemeName: s.schemeName,
+        slug: s.slug,
+        excerpt: `${s.summary} (Verified: ${s.lastVerifiedAt})`
+      })),
+      suggestions: [
+        `Tell me about ${latest[0]?.shortName || "MCGS-MSME"}`,
+        `Documents required for ${latest[1]?.shortName || "MSME TEAM (ONDC)"}`,
+        "Which schemes am I eligible for based on my profile?"
       ]
     };
   }
