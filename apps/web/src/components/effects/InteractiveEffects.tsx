@@ -34,7 +34,7 @@ export function BorderBeamCard({
 
   return (
     <BorderBeam size={size} colorVariant={colorVariant} strength={strength} className={className}>
-      {children}
+      <div className="relative z-10 h-full">{children}</div>
     </BorderBeam>
   );
 }

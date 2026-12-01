@@ -3,6 +3,7 @@ import { SchemeDetail } from "@niti-ai/types";
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const FETCH_TIMEOUT_MS = 2500; // 2.5s hard cap so UI never hangs
 
 export interface SyncResult {
   totalSchemes: number;
@@ -10,6 +11,16 @@ export interface SyncResult {
   bulletinsCount: number;
   syncedAt: string;
   sourcesChecked: string[];
+}
+
+async function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -44,15 +55,12 @@ function enrichSchemeWithAi(scheme: SchemeDetail, todayIso: string): SchemeDetai
   };
 }
 
-/**
- * Strip HTML tags from Wikipedia search snippets safely
- */
 function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
 }
 
 /**
- * Fetch latest schemes & real-time policy bulletins from live endpoints
+ * Fetch latest schemes & real-time policy bulletins in parallel with strict timeouts
  */
 export async function syncLatestSchemes(force = false): Promise<SyncResult> {
   const store = useSchemesStore.getState();
@@ -90,60 +98,51 @@ export async function syncLatestSchemes(force = false): Promise<SyncResult> {
   const bulletins: LiveSchemeBulletin[] = [];
 
   try {
-    // 1. Fetch live curated JSON manifest (updated by scheduled CI & AI pipeline)
-    try {
-      const liveResp = await fetch(`/data/schemes-live.json?t=${Date.now()}`, {
-        cache: "no-store",
-      });
-      if (liveResp.ok) {
-        const liveData = (await liveResp.json()) as {
-          schemes?: SchemeDetail[];
-          bulletins?: LiveSchemeBulletin[];
-        };
-        if (Array.isArray(liveData.schemes) && liveData.schemes.length > 0) {
-          const enriched = liveData.schemes.map((s) => enrichSchemeWithAi(s, todayDate));
-          updatedCount += store.mergeSchemes(enriched);
-          sourcesChecked.push("NITI Live Gazette Feed");
-        }
-        if (Array.isArray(liveData.bulletins)) {
-          bulletins.push(...liveData.bulletins);
-        }
+    const wikiUrl =
+      "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Indian+government+MSME+startup+scheme+2025+2026&format=json&origin=*&srlimit=5";
+
+    const [liveOutcome, wikiOutcome] = await Promise.allSettled([
+      fetchWithTimeout(`/data/schemes-live.json?t=${Date.now()}`, { cache: "no-store" }),
+      fetchWithTimeout(wikiUrl),
+    ]);
+
+    if (liveOutcome.status === "fulfilled" && liveOutcome.value.ok) {
+      const liveData = (await liveOutcome.value.json()) as {
+        schemes?: SchemeDetail[];
+        bulletins?: LiveSchemeBulletin[];
+      };
+      if (Array.isArray(liveData.schemes) && liveData.schemes.length > 0) {
+        const enriched = liveData.schemes.map((s) => enrichSchemeWithAi(s, todayDate));
+        updatedCount += store.mergeSchemes(enriched);
+        sourcesChecked.push("NITI Live Gazette Feed");
       }
-    } catch {
-      // Fallback gracefully if offline
+      if (Array.isArray(liveData.bulletins)) {
+        bulletins.push(...liveData.bulletins);
+      }
     }
 
-    // 2. Fetch real-time public policy & scheme index updates (CORS-enabled Wikimedia API)
-    try {
-      const wikiUrl =
-        "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Indian+government+MSME+startup+scheme+2025+2026&format=json&origin=*&srlimit=5";
-      const wikiResp = await fetch(wikiUrl);
-      if (wikiResp.ok) {
-        const wikiData = (await wikiResp.json()) as {
-          query?: {
-            search?: Array<{ pageid: number; title: string; snippet: string; timestamp?: string }>;
-          };
+    if (wikiOutcome.status === "fulfilled" && wikiOutcome.value.ok) {
+      const wikiData = (await wikiOutcome.value.json()) as {
+        query?: {
+          search?: Array<{ pageid: number; title: string; snippet: string; timestamp?: string }>;
         };
-        const results = wikiData.query?.search || [];
-        for (const item of results) {
-          bulletins.push({
-            id: `wiki-${item.pageid}`,
-            title: item.title,
-            summary: stripHtml(item.snippet),
-            source: "Public Policy Index (Live)",
-            url: `https://en.wikipedia.org/?curid=${item.pageid}`,
-            fetchedAt: item.timestamp || nowIso,
-          });
-        }
-        if (results.length > 0) {
-          sourcesChecked.push("Public Policy Live Index");
-        }
+      };
+      const results = wikiData.query?.search || [];
+      for (const item of results) {
+        bulletins.push({
+          id: `wiki-${item.pageid}`,
+          title: item.title,
+          summary: stripHtml(item.snippet),
+          source: "Public Policy Index (Live)",
+          url: `https://en.wikipedia.org/?curid=${item.pageid}`,
+          fetchedAt: item.timestamp || nowIso,
+        });
       }
-    } catch {
-      // Non-blocking if offline
+      if (results.length > 0) {
+        sourcesChecked.push("Public Policy Live Index");
+      }
     }
 
-    // Deduplicate bulletins
     const uniqueBulletins = Array.from(
       new Map(bulletins.map((b) => [b.id, b])).values()
     ).slice(0, 8);
@@ -192,7 +191,5 @@ export function ensureAutoSchemeSync(): () => void {
     }, AUTO_SYNC_INTERVAL_MS);
   }
 
-  return () => {
-    // Keep singleton timer alive across client route transitions
-  };
+  return () => {};
 }

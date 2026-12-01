@@ -87,28 +87,21 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
       const updatedHistory = [...messagesRef.current, userMessage];
-      setMessages(updatedHistory);
-      setIsTyping(true);
-
-      const timer = setTimeout(() => {
-        const assistantResponse = ragAssistant.generateResponse(
-          q,
-          updatedHistory,
-          profile.preferredLanguage || "en",
-          profile
-        );
-        setMessages((prev) => [...prev, assistantResponse]);
-        setIsTyping(false);
-      }, 450);
-
-      return () => clearTimeout(timer);
+      const assistantResponse = ragAssistant.generateResponse(
+        q,
+        updatedHistory,
+        profile.preferredLanguage || "en",
+        profile
+      );
+      setMessages([...updatedHistory, assistantResponse]);
+      setIsTyping(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery]);
 
-  const handleSendMessage = async (textToSend?: string) => {
+  const handleSendMessage = (textToSend?: string) => {
     const query = (textToSend !== undefined ? textToSend : inputText).trim();
-    if (!query || isTyping) return;
+    if (!query) return;
 
     const userMessage: ChatMessage = {
       id: "user-" + Date.now(),
@@ -118,24 +111,20 @@ I can help you find non-repayable capital subsidies (up to 40%), collateral-free
     };
 
     const updatedHistory = [...messagesRef.current, userMessage];
-    setMessages(updatedHistory);
     setInputText("");
-    setIsTyping(true);
 
     if (/\b(latest|newest|recent|new schemes|2026|live update|sync|taza|nayi)\b/i.test(query)) {
-      await syncLatestSchemes(true);
+      void syncLatestSchemes(true);
     }
 
-    setTimeout(() => {
-      const assistantResponse = ragAssistant.generateResponse(
-        query,
-        updatedHistory,
-        profile.preferredLanguage || "en",
-        profile
-      );
-      setMessages((prev) => [...prev, assistantResponse]);
-      setIsTyping(false);
-    }, 350);
+    const assistantResponse = ragAssistant.generateResponse(
+      query,
+      updatedHistory,
+      profile.preferredLanguage || "en",
+      profile
+    );
+    setMessages([...updatedHistory, assistantResponse]);
+    setIsTyping(false);
   };
 
   const handleClearChat = () => {
