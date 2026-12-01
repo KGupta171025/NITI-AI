@@ -38,7 +38,7 @@ export interface SelectProps {
 function getMenuPosition(
   triggerEl: HTMLButtonElement,
   align: "left" | "right"
-): { top: number; left: number; width: number } {
+): { top: number; left: number; width: number; maxHeight: number } {
   const rect = triggerEl.getBoundingClientRect();
   const menuWidth = Math.max(rect.width, 280);
   let left = align === "right" ? rect.right - menuWidth : rect.left;
@@ -50,10 +50,25 @@ function getMenuPosition(
   }
   if (left < 8) left = 8;
 
+  const spaceBelow = window.innerHeight - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+  const desiredHeight = 288;
+
+  if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+    const maxHeight = Math.min(desiredHeight, spaceAbove);
+    return {
+      top: Math.max(8, rect.top - maxHeight - 8),
+      left,
+      width: menuWidth,
+      maxHeight,
+    };
+  }
+
   return {
     top: rect.bottom + 8,
     left,
     width: menuWidth,
+    maxHeight: Math.min(desiredHeight, Math.max(160, spaceBelow)),
   };
 }
 
@@ -77,6 +92,7 @@ export function Select({
     top: number;
     left: number;
     width: number;
+    maxHeight: number;
   } | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -193,6 +209,7 @@ export function Select({
               top: menuPos.top,
               left: menuPos.left,
               width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
               zIndex: 99999,
             }}
             className={cn(
@@ -267,7 +284,13 @@ export function Select({
           id={selectId}
           type="button"
           disabled={disabled}
-          onClick={() => !disabled && setIsOpen(!isOpen)}
+          onClick={() => {
+            if (disabled) return;
+            if (!isOpen && triggerRef.current) {
+              setMenuPos(getMenuPosition(triggerRef.current, align));
+            }
+            setIsOpen(!isOpen);
+          }}
           onKeyDown={handleTriggerKeyDown}
           aria-haspopup="listbox"
           aria-expanded={isOpen}

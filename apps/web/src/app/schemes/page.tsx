@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { SCHEMES_DATABASE } from "@/lib/schemesData";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -97,15 +97,42 @@ export default function SchemesExplorerPage() {
   };
 
   const toggleCompare = (id: string) => {
+    const scheme = SCHEMES_DATABASE.find((s) => s.id === id);
     if (compareList.includes(id)) {
       setCompareList(compareList.filter((item) => item !== id));
+      if (scheme) toast.info(`Removed ${scheme.shortName} from comparison`);
     } else {
       if (compareList.length >= 2) {
-        setCompareList([compareList[0] ?? id, id]);
+        setCompareList([compareList[1] ?? id, id]);
+        if (scheme) toast.success(`Updated comparison with ${scheme.shortName}`);
       } else {
-        setCompareList([...compareList, id]);
+        const next = [...compareList, id];
+        setCompareList(next);
+        if (scheme) {
+          toast.success(
+            next.length === 2
+              ? `2 schemes selected — click "Open Side-by-Side Matrix"`
+              : `Added ${scheme.shortName} (select 1 more to compare)`
+          );
+        }
       }
     }
+  };
+
+  useEffect(() => {
+    if (!isCompareModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsCompareModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCompareModalOpen]);
+
+  const resetAllFilters = () => {
+    setSearch("");
+    setSelectedLevel("all");
+    setSelectedCategory("all");
+    setSelectedPortal("all");
   };
 
   const comparedSchemes = SCHEMES_DATABASE.filter((s) => compareList.includes(s.id));
@@ -249,6 +276,18 @@ export default function SchemesExplorerPage() {
         </div>
 
         {/* Scheme Cards Grid */}
+        {filteredSchemes.length === 0 ? (
+          <div className="glass-card rounded-3xl p-12 text-center space-y-4 border border-white/10">
+            <Search className="w-10 h-10 text-slate-500 mx-auto" />
+            <h3 className="text-lg font-semibold text-slate-200">No schemes match your current filters</h3>
+            <p className="text-sm text-slate-400 max-w-md mx-auto">
+              Try clearing your search keyword or resetting the jurisdiction, category, and portal filters.
+            </p>
+            <Button variant="primary" size="sm" onClick={resetAllFilters}>
+              Reset All Filters
+            </Button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSchemes.map((scheme: SchemeDetail) => {
             const isSelected = compareList.includes(scheme.id);
@@ -359,12 +398,19 @@ export default function SchemesExplorerPage() {
             );
           })}
         </div>
+        )}
       </main>
 
       {/* Side-by-Side Comparison Modal */}
       {isCompareModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="glass-card bg-slate-900/95 border border-brand-500/20 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div
+          onClick={() => setIsCompareModalOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-card bg-slate-900/95 border border-brand-500/20 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+          >
             <div className="p-6 border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-brand-500/15 flex items-center justify-center text-brand-400">

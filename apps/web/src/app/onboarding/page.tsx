@@ -45,6 +45,7 @@ export default function OnboardingPage() {
   const { 
     step, 
     totalSteps, 
+    setStep,
     nextStep, 
     prevStep, 
     profile, 
@@ -102,26 +103,31 @@ export default function OnboardingPage() {
               const isActive = s.id === step;
               const isPast = s.id < step;
               return (
-                <div key={s.id} className="flex flex-col items-center gap-1.5">
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStep(s.id)}
+                  className="flex flex-col items-center gap-1.5 group focus:outline-none"
+                >
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all group-hover:scale-105 ${
                       isActive
                         ? "bg-brand-500 text-white shadow-glow-sm"
                         : isPast
                         ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
-                        : "bg-white/5 text-slate-500 border border-white/5"
+                        : "bg-white/5 text-slate-500 border border-white/5 group-hover:border-white/20"
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                   </div>
                   <span
                     className={`text-2xs sm:text-xs font-medium ${
-                      isActive ? "text-slate-100" : isPast ? "text-teal-300" : "text-slate-500"
+                      isActive ? "text-slate-100" : isPast ? "text-teal-300" : "text-slate-500 group-hover:text-slate-300"
                     }`}
                   >
                     {s.title}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>

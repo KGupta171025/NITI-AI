@@ -12,17 +12,11 @@ import {
   LayoutDashboard, 
   Search, 
   ShieldCheck, 
-  ChevronRight,
-  Server
+  ChevronRight
 } from "lucide-react";
-import { InfrastructureStatusModal } from "@/components/infrastructure/InfrastructureStatusModal";
 import { AiCoreIcon } from "@/components/ui/BrandIcons";
 
-interface UserMenuProps {
-  showInfrastructureOption?: boolean;
-}
-
-export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
+export function UserMenu() {
   const { user, signOut } = useAuthStore();
   const { profile } = useProfileStore();
   const router = useRouter();
@@ -30,6 +24,7 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hoverOpenedAtRef = useRef<number>(0);
 
   // Close when clicking outside
   useEffect(() => {
@@ -47,6 +42,9 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
 
   const handleMouseEnter = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (!isOpen) {
+      hoverOpenedAtRef.current = Date.now();
+    }
     setIsOpen(true);
   };
 
@@ -54,6 +52,14 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
     timeoutRef.current = setTimeout(() => {
       setIsOpen(false);
     }, 250);
+  };
+
+  const handleAvatarClick = () => {
+    // Prevent click from immediately closing a menu just opened by hover
+    if (isOpen && Date.now() - hoverOpenedAtRef.current < 450) {
+      return;
+    }
+    setIsOpen((prev) => !prev);
   };
 
   if (!user) return null;
@@ -78,8 +84,9 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
       {/* Circular Avatar Trigger */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleAvatarClick}
         aria-label="User Profile Menu"
+        aria-expanded={isOpen}
         className="relative group p-0.5 rounded-full transition-transform active:scale-95 focus:outline-none"
       >
         {/* Glow Ring on Hover */}
@@ -218,21 +225,6 @@ export function UserMenu({ showInfrastructureOption = true }: UserMenuProps) {
               </div>
               <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-slate-300" />
             </Link>
-
-            {showInfrastructureOption && (
-              <div className="p-2.5 rounded-xl hover:bg-white/10 transition-colors flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 flex items-center justify-center border border-emerald-500/20">
-                    <Server className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-medium text-slate-100 block">System Mesh Telemetry</span>
-                    <span className="text-[11px] text-slate-400">Gateway, Breakers, Cache</span>
-                  </div>
-                </div>
-                <InfrastructureStatusModal />
-              </div>
-            )}
           </div>
 
           {/* Divider & Sign Out */}

@@ -7,6 +7,7 @@ import { Liquid } from "liquid-gooey";
 import { VoiceBeam, useMicrophone } from "voice-glow";
 import { MetalFx, MetalBadge } from "metal-fx";
 import { Mic, MicOff, Sparkles, Send } from "lucide-react";
+import { toast } from "sonner";
 
 // ─── A. Border Beam Card Wrapper ───────────────────────────────────────────
 interface BorderBeamCardProps {
@@ -159,11 +160,21 @@ export function VoiceChatInput({
   isProcessing = false
 }: VoiceChatInputProps) {
   const [mounted, setMounted] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const mic = useMicrophone();
   const meterRef = useRef(0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore cleanup error
+      }
+    };
   }, []);
 
   // Simulate audio level pulse when microphone is live or user is typing
@@ -206,14 +217,63 @@ export function VoiceChatInput({
   }
 
   const toggleMic = async () => {
-    try {
-      if (mic.state === "live") {
-        mic.stop();
-      } else {
-        await mic.start();
+    if (isListening || mic.state === "live") {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
       }
-    } catch (err) {
-      console.warn("Microphone access permission note:", err);
+      mic.stop();
+      setIsListening(false);
+      return;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const win = typeof window !== "undefined" ? (window as any) : null;
+    const SpeechRec = win?.SpeechRecognition || win?.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      toast.info("Voice typing is supported in Chrome or Edge. Please type your question.");
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = "en-IN";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recognition.onresult = (event: any) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0]?.transcript || "";
+        }
+        if (transcript.trim()) {
+          onChange(transcript.trim());
+        }
+      };
+
+      recognition.onerror = () => {
+        setIsListening(false);
+        mic.stop();
+        toast.error("Microphone permission denied or no speech detected.");
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        mic.stop();
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+      mic.start().catch(() => {
+        // Visual beam optional if audio stream blocked
+      });
+    } catch {
+      setIsListening(false);
+      toast.error("Could not start voice recognition.");
     }
   };
 
@@ -248,20 +308,20 @@ export function VoiceChatInput({
             <button
               type="button"
               onClick={toggleMic}
-              title={mic.state === "live" ? "Stop Listening" : "Speak with NITI Saathi"}
+              title={isListening || mic.state === "live" ? "Stop Listening" : "Speak with NITI Saathi"}
               className={`p-2.5 rounded-xl transition-all duration-200 ${
-                mic.state === "live"
+                isListening || mic.state === "live"
                   ? "bg-red-500 text-white shadow-glow-sm animate-pulse"
                   : "bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
-              {mic.state === "live" ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening || mic.state === "live" ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
 
             {/* Submit Send Button */}
             <button
               type="submit"
-              disabled={!value.trim()}
+              disabled={!value.trim() || isProcessing}
               className="p-2.5 rounded-xl bg-gradient-to-r from-brand-500 to-teal-500 hover:from-brand-400 hover:to-teal-400 text-white shadow-glow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
               <Send className="w-4 h-4" />
