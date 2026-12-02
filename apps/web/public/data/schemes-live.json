@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T00:00:00.000Z",
+  "generatedAt": "2026-12-02T20:24:36Z",
   "bulletins": [
     {
       "id": "bulletin-mcgs-2026",
@@ -24,6 +24,30 @@
       "source": "JanSamarth & MUDRA Official",
       "url": "https://www.mudra.org.in",
       "fetchedAt": "2026-12-02T00:00:00.000Z"
+    },
+    {
+      "id": "wiki-37032889",
+      "title": "List of schemes of the government of India",
+      "summary": "The Government of India has social welfare and social security schemes for India&#039;s citizens funded either by the central government, state government or",
+      "source": "Public Policy Index (Live)",
+      "url": "https://en.wikipedia.org/?curid=37032889",
+      "fetchedAt": "2026-12-02T20:24:36Z"
+    },
+    {
+      "id": "wiki-59317196",
+      "title": "Udyam Registration",
+      "summary": "streamline compliance and provide MSMEs access to credit, subsidies, and government schemes. As of July 2024, over 4.77 crore MSMEs have registered under the",
+      "source": "Public Policy Index (Live)",
+      "url": "https://en.wikipedia.org/?curid=59317196",
+      "fetchedAt": "2026-12-02T20:24:36Z"
+    },
+    {
+      "id": "wiki-81988387",
+      "title": "2026 in India",
+      "summary": "August 2026. &quot;MSN&quot;. www.msn.com. Retrieved 28 August 2026. &quot;The many challenges for ISRO: Rise of startups, launch setbacks, attrition&quot;. The Indian Express",
+      "source": "Public Policy Index (Live)",
+      "url": "https://en.wikipedia.org/?curid=81988387",
+      "fetchedAt": "2026-12-02T20:24:36Z"
     }
   ],
   "schemes": [
@@ -39,10 +63,18 @@
       "department": "Department of Financial Services (DFS)",
       "implementingAgency": "National Credit Guarantee Trustee Company (NCGTC) & Scheduled Banks",
       "schemeStatus": "active",
-      "fundingRange": { "min": 1000000, "max": 1000000000 },
+      "fundingRange": {
+        "min": 1000000,
+        "max": 1000000000
+      },
       "portalSource": "JanSamarth & NCGTC",
       "sector": "Manufacturing & Plant Machinery",
-      "tags": ["Latest 2026", "Machinery Loan", "Collateral-Free", "Manufacturing"],
+      "tags": [
+        "Latest 2026",
+        "Machinery Loan",
+        "Collateral-Free",
+        "Manufacturing"
+      ],
       "isRealtimeVerified": true,
       "liveStatusText": "Active — Zero Guarantee Fee in Year 1",
       "benefitsSummary": [
@@ -53,13 +85,29 @@
       ],
       "eligibilityCriteria": {
         "minAge": 18,
-        "genderAllowed": ["all"],
-        "socialCategoriesAllowed": ["all"],
-        "allowedBusinessStages": ["starting", "existing", "expansion"],
-        "allowedEnterpriseTypes": ["micro", "small", "medium"],
+        "genderAllowed": [
+          "all"
+        ],
+        "socialCategoriesAllowed": [
+          "all"
+        ],
+        "allowedBusinessStages": [
+          "starting",
+          "existing",
+          "expansion"
+        ],
+        "allowedEnterpriseTypes": [
+          "micro",
+          "small",
+          "medium"
+        ],
         "maxFundingSupported": 1000000000,
-        "statesApplicable": ["all"],
-        "areaTypeAllowed": ["all"]
+        "statesApplicable": [
+          "all"
+        ],
+        "areaTypeAllowed": [
+          "all"
+        ]
       },
       "documentsRequired": [
         "Valid Udyam Registration Certificate",
@@ -90,11 +138,19 @@
       "department": "Office of Development Commissioner (MSME)",
       "implementingAgency": "National Small Industries Corporation (NSIC)",
       "schemeStatus": "active",
-      "fundingRange": { "min": 10000, "max": 500000 },
+      "fundingRange": {
+        "min": 10000,
+        "max": 500000
+      },
       "subsidyPercentage": 80,
       "portalSource": "MSME TEAM & ONDC Portal",
       "sector": "E-Commerce, Retail, D2C & Digital MSME",
-      "tags": ["Latest 2026", "Digital MSME", "ONDC", "Women Priority"],
+      "tags": [
+        "Latest 2026",
+        "Digital MSME",
+        "ONDC",
+        "Women Priority"
+      ],
       "isRealtimeVerified": true,
       "liveStatusText": "Live Onboarding for 5 Lakh MSMEs",
       "benefitsSummary": [
@@ -104,12 +160,27 @@
       ],
       "eligibilityCriteria": {
         "minAge": 18,
-        "genderAllowed": ["all"],
-        "socialCategoriesAllowed": ["all"],
-        "allowedBusinessStages": ["starting", "existing", "expansion"],
-        "allowedEnterpriseTypes": ["micro", "small"],
-        "statesApplicable": ["all"],
-        "areaTypeAllowed": ["all"]
+        "genderAllowed": [
+          "all"
+        ],
+        "socialCategoriesAllowed": [
+          "all"
+        ],
+        "allowedBusinessStages": [
+          "starting",
+          "existing",
+          "expansion"
+        ],
+        "allowedEnterpriseTypes": [
+          "micro",
+          "small"
+        ],
+        "statesApplicable": [
+          "all"
+        ],
+        "areaTypeAllowed": [
+          "all"
+        ]
       },
       "documentsRequired": [
         "Udyam Registration Certificate",
@@ -139,10 +210,18 @@
       "department": "Department for Promotion of Industry and Internal Trade (DPIIT)",
       "implementingAgency": "NCGTC & Member Lending Institutions (MLIs)",
       "schemeStatus": "active",
-      "fundingRange": { "min": 500000, "max": 200000000 },
+      "fundingRange": {
+        "min": 500000,
+        "max": 200000000
+      },
       "portalSource": "Startup India & NCGTC",
       "sector": "Startups, SaaS, DeepTech & Innovation",
-      "tags": ["Latest 2026", "Startup Debt", "Collateral-Free", "DPIIT"],
+      "tags": [
+        "Latest 2026",
+        "Startup Debt",
+        "Collateral-Free",
+        "DPIIT"
+      ],
       "isRealtimeVerified": true,
       "liveStatusText": "Active — Cover Limit Enhanced up to ₹20 Cr",
       "benefitsSummary": [
@@ -152,13 +231,29 @@
       ],
       "eligibilityCriteria": {
         "minAge": 18,
-        "genderAllowed": ["all"],
-        "socialCategoriesAllowed": ["all"],
-        "allowedBusinessStages": ["starting", "existing", "expansion"],
-        "allowedEnterpriseTypes": ["micro", "small", "medium"],
+        "genderAllowed": [
+          "all"
+        ],
+        "socialCategoriesAllowed": [
+          "all"
+        ],
+        "allowedBusinessStages": [
+          "starting",
+          "existing",
+          "expansion"
+        ],
+        "allowedEnterpriseTypes": [
+          "micro",
+          "small",
+          "medium"
+        ],
         "maxFundingSupported": 200000000,
-        "statesApplicable": ["all"],
-        "areaTypeAllowed": ["all"]
+        "statesApplicable": [
+          "all"
+        ],
+        "areaTypeAllowed": [
+          "all"
+        ]
       },
       "documentsRequired": [
         "DPIIT Startup India Recognition Certificate",
@@ -188,11 +283,19 @@
       "department": "Office of Development Commissioner (MSME)",
       "implementingAgency": "State Industries Departments & National MSME Council",
       "schemeStatus": "active",
-      "fundingRange": { "min": 100000, "max": 2500000 },
+      "fundingRange": {
+        "min": 100000,
+        "max": 2500000
+      },
       "subsidyPercentage": 50,
       "portalSource": "RAMP MSME Portal",
       "sector": "Tech Upgradation, Greening & Export MSMEs",
-      "tags": ["Latest 2026", "Green Energy", "Tech Upgradation", "State SIP"],
+      "tags": [
+        "Latest 2026",
+        "Green Energy",
+        "Tech Upgradation",
+        "State SIP"
+      ],
       "isRealtimeVerified": true,
       "liveStatusText": "Active Across 30+ States & UTs",
       "benefitsSummary": [
@@ -202,12 +305,27 @@
       ],
       "eligibilityCriteria": {
         "minAge": 18,
-        "genderAllowed": ["all"],
-        "socialCategoriesAllowed": ["all"],
-        "allowedBusinessStages": ["existing", "expansion"],
-        "allowedEnterpriseTypes": ["micro", "small", "medium"],
-        "statesApplicable": ["all"],
-        "areaTypeAllowed": ["all"]
+        "genderAllowed": [
+          "all"
+        ],
+        "socialCategoriesAllowed": [
+          "all"
+        ],
+        "allowedBusinessStages": [
+          "existing",
+          "expansion"
+        ],
+        "allowedEnterpriseTypes": [
+          "micro",
+          "small",
+          "medium"
+        ],
+        "statesApplicable": [
+          "all"
+        ],
+        "areaTypeAllowed": [
+          "all"
+        ]
       },
       "documentsRequired": [
         "Udyam Registration Certificate",
@@ -237,11 +355,19 @@
       "department": "Grid Connected Rooftop Solar Division",
       "implementingAgency": "REC Limited & State DISCOMs",
       "schemeStatus": "active",
-      "fundingRange": { "min": 30000, "max": 600000 },
+      "fundingRange": {
+        "min": 30000,
+        "max": 600000
+      },
       "subsidyPercentage": 40,
       "portalSource": "PM Surya Ghar & JanSamarth",
       "sector": "Solar, Renewable Energy & Home Micro-Units",
-      "tags": ["Latest 2026", "Green Energy", "40% Subsidy", "JanSamarth"],
+      "tags": [
+        "Latest 2026",
+        "Green Energy",
+        "40% Subsidy",
+        "JanSamarth"
+      ],
       "isRealtimeVerified": true,
       "liveStatusText": "Instant DBT Subsidy Open",
       "benefitsSummary": [
@@ -251,12 +377,28 @@
       ],
       "eligibilityCriteria": {
         "minAge": 18,
-        "genderAllowed": ["all"],
-        "socialCategoriesAllowed": ["all"],
-        "allowedBusinessStages": ["idea", "starting", "existing", "expansion"],
-        "allowedEnterpriseTypes": ["micro", "small"],
-        "statesApplicable": ["all"],
-        "areaTypeAllowed": ["all"]
+        "genderAllowed": [
+          "all"
+        ],
+        "socialCategoriesAllowed": [
+          "all"
+        ],
+        "allowedBusinessStages": [
+          "idea",
+          "starting",
+          "existing",
+          "expansion"
+        ],
+        "allowedEnterpriseTypes": [
+          "micro",
+          "small"
+        ],
+        "statesApplicable": [
+          "all"
+        ],
+        "areaTypeAllowed": [
+          "all"
+        ]
       },
       "documentsRequired": [
         "Latest Electricity Bill (consumer number)",
