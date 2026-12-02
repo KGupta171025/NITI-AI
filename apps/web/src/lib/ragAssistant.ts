@@ -8,6 +8,7 @@ type QueryIntent =
   | "identity_help"
   | "latest_schemes"
   | "list_all"
+  | "range_filter"
   | "personal_eligibility"
   | "compare"
   | "documents"
@@ -373,6 +374,19 @@ export class MultilingualRagAssistant {
       return "list_all";
     }
 
+    // Funding range / amount filter queries (e.g. "scheme between range 2000000 - 10000000", "schemes under 10 lakh")
+    const hasRangePattern =
+      /\b(between|range|from|under|below|above|over|upto|up to|within)\b/i.test(q) &&
+      /\d{4,}|\d+(?:\.\d+)?\s*(?:lakh|lakhs|lac|lacs|crore|cr|k)\b/i.test(q);
+    const isBareAmountFilter =
+      /\b(scheme|schemes|loan|loans|yojana|funding|grant)\b/i.test(q) &&
+      /\d{5,}/.test(q) &&
+      !scored.some((s) => s.directMatch) &&
+      !/\b(calculate|calculation|subsidy kitni|emi)\b/i.test(q);
+    if ((hasRangePattern || isBareAmountFilter) && !scored.some((s) => s.directMatch)) {
+      return "range_filter";
+    }
+
     if (/\b(am i eligible|my eligibility|for me|for my business|my profile|meri profile|mera business|mujhe kaun|mere liye|recommend|suggested for me)\b/i.test(q) &&
         !scored.some((s) => s.directMatch)) {
       return "personal_eligibility";
@@ -462,6 +476,9 @@ export class MultilingualRagAssistant {
     }
     if (intent === "list_all") {
       return this.buildAllSchemesDirectory(isHindiScript, isHinglish);
+    }
+    if (intent === "range_filter") {
+      return this.buildRangeFilterResponse(query, isHindiScript, isHinglish);
     }
     if (intent === "personal_eligibility") {
       return this.buildPersonalEligibilityResponse(profile, isHindiScript, isHinglish);
@@ -814,6 +831,142 @@ ${state.map(formatRow).join("\n")}
     };
   }
 
+  private parseMonetaryValues(query: string): number[] {
+    const values: number[] = [];
+    const regex = /(\d[\d,]*(?:\.\d+)?)\s*(crore|cr|lakh|lakhs|lac|lacs|l|k)?\b/gi;
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(query)) !== null) {
+      const rawNum = parseFloat((match[1] || "0").replace(/,/g, ""));
+      if (!Number.isFinite(rawNum) || rawNum <= 0) continue;
+
+      const unit = (match[2] || "").toLowerCase();
+      let amount = rawNum;
+      if (unit === "crore" || unit === "cr") {
+        amount = rawNum * 10000000;
+      } else if (unit === "lakh" || unit === "lakhs" || unit === "lac" || unit === "lacs" || unit === "l") {
+        amount = rawNum * 100000;
+      } else if (unit === "k") {
+        amount = rawNum * 1000;
+      } else if (rawNum < 1000) {
+        continue; // ignore small non-monetary numbers without units
+      }
+      values.push(Math.round(amount));
+    }
+
+    return values;
+  }
+
+  private buildRangeFilterResponse(
+    query: string,
+    isHindi: boolean,
+    isHinglish: boolean
+  ): ChatMessage {
+    const q = query.toLowerCase();
+    const nums = this.parseMonetaryValues(query);
+
+    let minReq = 0;
+    let maxReq = Number.MAX_SAFE_INTEGER;
+
+    if (nums.length >= 2) {
+      minReq = Math.min(nums[0]!, nums[1]!);
+      maxReq = Math.max(nums[0]!, nums[1]!);
+    } else if (nums.length === 1) {
+      const val = nums[0]!;
+      if (/\b(above|over|more than|greater than|minimum|min)\b/i.test(q)) {
+        minReq = val;
+      } else if (/\b(under|below|less than|upto|up to|max|maximum|within)\b/i.test(q)) {
+        maxReq = val;
+      } else {
+        // Single target amount: find schemes whose range covers it
+        minReq = val;
+        maxReq = val;
+      }
+    }
+
+    const matches = this.schemes
+      .filter((s) => {
+        if (!s.fundingRange) return false;
+        return s.fundingRange.max >= minReq && s.fundingRange.min <= maxReq;
+      })
+      .sort((a, b) => {
+        // Prefer schemes whose max is closest to the requested range
+        const diffA = Math.abs((a.fundingRange?.max || 0) - (maxReq < Number.MAX_SAFE_INTEGER ? maxReq : minReq));
+        const diffB = Math.abs((b.fundingRange?.max || 0) - (maxReq < Number.MAX_SAFE_INTEGER ? maxReq : minReq));
+        return diffA - diffB;
+      });
+
+    const rangeLabel =
+      maxReq < Number.MAX_SAFE_INTEGER && minReq > 0 && minReq !== maxReq
+        ? `₹${minReq.toLocaleString("en-IN")} – ₹${maxReq.toLocaleString("en-IN")}`
+        : maxReq < Number.MAX_SAFE_INTEGER && minReq === 0
+          ? `Up to ₹${maxReq.toLocaleString("en-IN")}`
+          : minReq > 0 && maxReq === Number.MAX_SAFE_INTEGER
+            ? `₹${minReq.toLocaleString("en-IN")}+`
+            : `₹${minReq.toLocaleString("en-IN")}`;
+
+    if (matches.length === 0) {
+      const noMatch = isHindi
+        ? `### 🔍 ${rangeLabel} दायरे में कोई योजना नहीं मिली\nकृपया थोड़ा बड़ा या छोटा बजट दायरा आज़माएँ।`
+        : `### 🔍 No schemes found in the ${rangeLabel} range\nTry adjusting your funding range or type **"List all schemes"** to see all ${this.schemes.length} verified schemes.`;
+
+      return {
+        id: "msg-" + Date.now(),
+        role: "assistant",
+        content: noMatch,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        suggestions: [
+          `List all ${this.schemes.length} verified schemes`,
+          "Schemes between 10 lakh and 1 crore",
+          "Which schemes am I eligible for?"
+        ]
+      };
+    }
+
+    const title = isHindi
+      ? `### 💰 ${rangeLabel} के दायरे में आने वाली योजनाएँ (${matches.length})`
+      : isHinglish
+        ? `### 💰 ${rangeLabel} Range me Available Schemes (${matches.length})`
+        : `### 💰 Schemes Supporting ${rangeLabel} (${matches.length} Found)`;
+
+    const rows = matches
+      .slice(0, 8)
+      .map((s) => {
+        const minF = (s.fundingRange?.min || 0).toLocaleString("en-IN");
+        const maxF = (s.fundingRange?.max || 0).toLocaleString("en-IN");
+        const sub = s.subsidyPercentage ? `${s.subsidyPercentage}% Subsidy` : "Credit / Guarantee";
+        return `| **${s.shortName}** | ₹${minF} – ₹${maxF} | ${sub} | [${s.portalSource || "Portal"}](${s.applicationUrl}) |`;
+      })
+      .join("\n");
+
+    const top = matches[0]!;
+    const second = matches[1];
+
+    return {
+      id: "msg-" + Date.now(),
+      role: "assistant",
+      content: `${title}
+
+| Scheme | Funding Range | Subsidy / Support | Official Portal |
+| :--- | :--- | :--- | :--- |
+${rows}
+
+*Ask about any scheme above for eligibility criteria, required documents, or side-by-side comparison!*`,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      citations: matches.slice(0, 2).map((s) => ({
+        schemeId: s.id,
+        schemeName: s.schemeName,
+        slug: s.slug,
+        excerpt: `Funding: ₹${(s.fundingRange?.min || 0).toLocaleString("en-IN")} – ₹${(s.fundingRange?.max || 0).toLocaleString("en-IN")} (${s.summary})`
+      })),
+      suggestions: [
+        `Tell me about ${top.shortName}`,
+        second ? `Compare ${top.shortName} and ${second.shortName}` : `Documents required for ${top.shortName}`,
+        `How to apply for ${top.shortName}?`
+      ]
+    };
+  }
+
   private buildPersonalEligibilityResponse(
     profile: Partial<EntrepreneurProfile> | undefined,
     isHindi: boolean,
@@ -961,7 +1114,7 @@ Try asking about:
       content,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       suggestions: [
-        "List all 14 verified schemes",
+        `List all ${this.schemes.length} verified schemes`,
         "Which schemes am I eligible for?",
         "Best collateral-free loan for small business"
       ]
