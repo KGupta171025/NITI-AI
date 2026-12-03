@@ -24,8 +24,9 @@ export interface SelectProps {
   options: SelectOption[];
   label?: string;
   placeholder?: string;
-  error?: string;
+  error?: string | undefined;
   hint?: string;
+  required?: boolean;
   disabled?: boolean;
   align?: "left" | "right";
   className?: string;
@@ -80,6 +81,7 @@ export function Select({
   placeholder = "Select an option...",
   error,
   hint,
+  required = false,
   disabled = false,
   align = "left",
   className,
@@ -276,6 +278,7 @@ export function Select({
             className="text-sm font-medium text-slate-200 select-none"
           >
             {label}
+            {required && <span className="text-red-400 ml-1" aria-hidden>*</span>}
           </label>
         )}
 

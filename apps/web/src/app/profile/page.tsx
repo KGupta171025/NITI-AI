@@ -61,13 +61,58 @@ export default function UserProfilePage() {
 
   const [activeTab, setActiveTab] = useState<"personal" | "enterprise" | "funding" | "location">("personal");
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const completion = calculateCompletion();
   const recommendedSchemes = getRecommendedSchemes(profile);
   const eligibleCount = recommendedSchemes.filter((r) => r.isEligible).length;
 
+  const validateProfile = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+
+    if (!profile.fullName?.trim()) nextErrors.fullName = "Full legal name is required.";
+    if (!profile.age || profile.age < 18 || profile.age > 99) nextErrors.age = "Age must be between 18 and 99.";
+    if (!profile.gender) nextErrors.gender = "Please select gender.";
+    if (!profile.socialCategory) nextErrors.socialCategory = "Please select social category.";
+    if (!profile.areaType) nextErrors.areaType = "Please select area type.";
+    if (profile.annualIncome === undefined || profile.annualIncome === null || Number.isNaN(profile.annualIncome) || profile.annualIncome < 0) {
+      nextErrors.annualIncome = "Annual household income is required.";
+    }
+    if (!profile.businessName?.trim()) nextErrors.businessName = "Business / enterprise name is required.";
+    if (!profile.industry?.trim()) nextErrors.industry = "Industry category is required.";
+    if (!profile.sector?.trim()) nextErrors.sector = "Sector specialization is required.";
+    if (profile.annualTurnover === undefined || profile.annualTurnover === null || Number.isNaN(profile.annualTurnover) || profile.annualTurnover < 0) {
+      nextErrors.annualTurnover = "Annual turnover is required (enter 0 for idea stage).";
+    }
+    if (!profile.fundingRequired || profile.fundingRequired < 1000) {
+      nextErrors.fundingRequired = "Estimated funding required must be at least ₹1,000.";
+    }
+    if (!profile.location?.state?.trim() || !profile.location?.district?.trim()) {
+      nextErrors.location = "Business state and district are required.";
+    }
+
+    setErrors(nextErrors);
+    const keys = Object.keys(nextErrors);
+    if (keys.length === 0) return true;
+
+    const firstKey = keys[0]!;
+    if (["fullName", "age", "gender", "socialCategory", "areaType", "annualIncome"].includes(firstKey)) {
+      setActiveTab("personal");
+    } else if (["businessName", "industry", "sector", "annualTurnover"].includes(firstKey)) {
+      setActiveTab("enterprise");
+    } else if (["fundingRequired"].includes(firstKey)) {
+      setActiveTab("funding");
+    } else {
+      setActiveTab("location");
+    }
+
+    toast.error(nextErrors[firstKey] || "Please fill all mandatory fields marked with *.");
+    return false;
+  };
+
   const handleSaveAll = () => {
     if (!user) return;
+    if (!validateProfile()) return;
     setIsSaving(true);
     try {
       saveProfile(user.uid);
@@ -208,46 +253,64 @@ export default function UserProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input
                       label="Full Legal Name"
+                      required
                       value={profile.fullName || ""}
-                      onChange={(e) => updatePersonal({ fullName: e.target.value })}
+                      onChange={(e) => {
+                        updatePersonal({ fullName: e.target.value });
+                        setErrors((prev) => ({ ...prev, fullName: "" }));
+                      }}
+                      error={errors.fullName}
                       placeholder="e.g. Ramesh Patel"
                     />
                     <Input
                       label="Age"
                       type="number"
-                      value={profile.age || 28}
-                      onChange={(e) => updatePersonal({ age: Number(e.target.value) })}
+                      required
+                      min={18}
+                      max={99}
+                      value={profile.age ?? ""}
+                      onChange={(e) => {
+                        updatePersonal({ age: e.target.value === "" ? 0 : Number(e.target.value) });
+                        setErrors((prev) => ({ ...prev, age: "" }));
+                      }}
+                      error={errors.age}
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Select
                       label="Gender"
+                      required
                       value={profile.gender || "prefer_not_to_say"}
                       onChange={(val) => updatePersonal({ gender: val as EntrepreneurProfile["gender"] })}
                       options={GENDER_OPTIONS}
+                      error={errors.gender}
                     />
 
                     <Select
                       label="Social Category"
+                      required
                       value={profile.socialCategory || "general"}
                       onChange={(val) => updatePersonal({ socialCategory: val as SocialCategory })}
                       options={SOCIAL_CATEGORY_OPTIONS}
+                      error={errors.socialCategory}
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input
-                      label="Highest Educational Qualification"
+                      label="Highest Educational Qualification (Optional)"
                       value={profile.education || ""}
                       onChange={(e) => updatePersonal({ education: e.target.value })}
                       placeholder="e.g. Graduate / Diploma / ITI"
                     />
                     <Select
                       label="Area Type"
+                      required
                       value={profile.areaType || "urban"}
                       onChange={(val) => updatePersonal({ areaType: val as AreaType })}
                       options={AREA_TYPE_OPTIONS}
+                      error={errors.areaType}
                     />
                   </div>
 
@@ -255,11 +318,19 @@ export default function UserProfilePage() {
                     <Input
                       label="Annual Household Income (₹)"
                       type="number"
-                      value={profile.annualIncome || 450000}
-                      onChange={(e) => updatePersonal({ annualIncome: Number(e.target.value) })}
+                      required
+                      min={0}
+                      value={profile.annualIncome ?? ""}
+                      onChange={(e) => {
+                        updatePersonal({ annualIncome: e.target.value === "" ? -1 : Number(e.target.value) });
+                        setErrors((prev) => ({ ...prev, annualIncome: "" }));
+                      }}
+                      error={errors.annualIncome}
+                      hint="Mandatory for income-linked subsidies and EWS/rural schemes"
                     />
                     <Select
                       label="Preferred AI Language"
+                      required
                       value={profile.preferredLanguage || "en"}
                       onChange={(val) => updatePersonal({ preferredLanguage: val as SupportedLanguage })}
                       options={LANGUAGE_OPTIONS}
@@ -281,12 +352,18 @@ export default function UserProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input
                       label="Business / Enterprise Name"
+                      required
                       value={profile.businessName || ""}
-                      onChange={(e) => updateBusiness({ businessName: e.target.value })}
+                      onChange={(e) => {
+                        updateBusiness({ businessName: e.target.value });
+                        setErrors((prev) => ({ ...prev, businessName: "" }));
+                      }}
+                      error={errors.businessName}
                       placeholder="e.g. Shanti Agro Foods Pvt Ltd"
                     />
                     <Select
                       label="Business Stage"
+                      required
                       value={profile.businessStage || "starting"}
                       onChange={(val) => updateBusiness({ businessStage: val as BusinessStage })}
                       options={BUSINESS_STAGE_OPTIONS}
@@ -296,14 +373,24 @@ export default function UserProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input
                       label="Industry Category"
+                      required
                       value={profile.industry || ""}
-                      onChange={(e) => updateBusiness({ industry: e.target.value })}
+                      onChange={(e) => {
+                        updateBusiness({ industry: e.target.value });
+                        setErrors((prev) => ({ ...prev, industry: "" }));
+                      }}
+                      error={errors.industry}
                       placeholder="e.g. Manufacturing, Agriculture, IT, Handloom"
                     />
                     <Input
                       label="Sector Specialization"
+                      required
                       value={profile.sector || ""}
-                      onChange={(e) => updateBusiness({ sector: e.target.value })}
+                      onChange={(e) => {
+                        updateBusiness({ sector: e.target.value });
+                        setErrors((prev) => ({ ...prev, sector: "" }));
+                      }}
+                      error={errors.sector}
                       placeholder="e.g. Food Processing, Solar, Textiles"
                     />
                   </div>
@@ -311,6 +398,7 @@ export default function UserProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Select
                       label="Enterprise Type"
+                      required
                       value={profile.enterpriseType || "micro"}
                       onChange={(val) => updateBusiness({ enterpriseType: val as EnterpriseType })}
                       options={ENTERPRISE_TYPE_OPTIONS}
@@ -318,14 +406,21 @@ export default function UserProfilePage() {
                     <Input
                       label="Annual Turnover (₹)"
                       type="number"
-                      value={profile.annualTurnover || 800000}
-                      onChange={(e) => updateBusiness({ annualTurnover: Number(e.target.value) })}
+                      required
+                      min={0}
+                      value={profile.annualTurnover ?? ""}
+                      onChange={(e) => {
+                        updateBusiness({ annualTurnover: e.target.value === "" ? -1 : Number(e.target.value) });
+                        setErrors((prev) => ({ ...prev, annualTurnover: "" }));
+                      }}
+                      error={errors.annualTurnover}
                     />
                     <Input
-                      label="Employees Count"
+                      label="Employees Count (Optional)"
                       type="number"
-                      value={profile.employeeCount || 4}
-                      onChange={(e) => updateBusiness({ employeeCount: Number(e.target.value) })}
+                      min={0}
+                      value={profile.employeeCount ?? ""}
+                      onChange={(e) => updateBusiness({ employeeCount: e.target.value === "" ? 0 : Number(e.target.value) })}
                     />
                   </div>
                 </Card>
@@ -345,11 +440,18 @@ export default function UserProfilePage() {
                     <Input
                       label="Estimated Capital / Loan Required (₹)"
                       type="number"
-                      value={profile.fundingRequired || 500000}
-                      onChange={(e) => updateFunding({ fundingRequired: Number(e.target.value) })}
+                      required
+                      min={1000}
+                      value={profile.fundingRequired ?? ""}
+                      onChange={(e) => {
+                        updateFunding({ fundingRequired: e.target.value === "" ? 0 : Number(e.target.value) });
+                        setErrors((prev) => ({ ...prev, fundingRequired: "" }));
+                      }}
+                      error={errors.fundingRequired}
                     />
                     <Select
                       label="Primary Purpose of Capital"
+                      required
                       value={profile.fundingPurpose || "machinery"}
                       onChange={(val) => updateFunding({ fundingPurpose: val as EntrepreneurProfile["fundingPurpose"] })}
                       options={FUNDING_PURPOSE_OPTIONS}

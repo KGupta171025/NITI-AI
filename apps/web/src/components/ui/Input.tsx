@@ -3,7 +3,7 @@ import { forwardRef, type InputHTMLAttributes } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
-  error?: string;
+  error?: string | undefined;
   hint?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -21,6 +21,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className="text-sm font-medium text-slate-200"
           >
             {label}
+            {props.required && <span className="text-red-400 ml-1" aria-hidden>*</span>}
           </label>
         )}
         <div className="relative flex items-center">

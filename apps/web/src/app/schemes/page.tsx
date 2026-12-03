@@ -417,8 +417,8 @@ export default function SchemesExplorerPage() {
 
                   <div className="flex items-center gap-2">
                     <Link href={`/chat?q=Give full breakdown of ${encodeURIComponent(scheme.shortName)}`}>
-                      <Button variant="ghost" size="sm">
-                        AI Guide
+                      <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-3.5 h-3.5" />}>
+                        NITI Saathi
                       </Button>
                     </Link>
                     <a
@@ -521,8 +521,8 @@ export default function SchemesExplorerPage() {
 
                       <div className="pt-2 flex items-center justify-between gap-2">
                         <Link href={`/chat?q=Help me apply for ${encodeURIComponent(scheme.shortName)}`}>
-                          <Button variant="ghost" size="sm">
-                            Ask AI
+                          <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-3.5 h-3.5" />}>
+                            NITI Saathi
                           </Button>
                         </Link>
                         <a href={scheme.applicationUrl} target="_blank" rel="noopener noreferrer">

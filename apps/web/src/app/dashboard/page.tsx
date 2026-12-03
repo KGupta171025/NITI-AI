@@ -301,7 +301,7 @@ export default function DashboardPage() {
                     <CardFooter className="pt-4 border-t border-white/5 flex items-center justify-between gap-3">
                       <Link href={`/chat?q=Tell me everything about ${encodeURIComponent(scheme.shortName)}`}>
                         <Button variant="ghost" size="sm" leftIcon={<AiCoreIcon className="w-3.5 h-3.5" />}>
-                          Ask AI
+                          NITI Saathi
                         </Button>
                       </Link>
                       <a href={scheme.applicationUrl} target="_blank" rel="noopener noreferrer">

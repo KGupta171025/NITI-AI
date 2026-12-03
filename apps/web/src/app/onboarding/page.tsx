@@ -57,10 +57,61 @@ export default function OnboardingPage() {
     saveProfile 
   } = useProfileStore();
 
+  const validateStep = (targetStep: number): boolean => {
+    if (targetStep === 1) {
+      if (!profile.fullName?.trim()) {
+        toast.error("Please enter your Full Legal Name.");
+        return false;
+      }
+      if (!profile.age || profile.age < 18 || profile.age > 99) {
+        toast.error("Age must be between 18 and 99.");
+        return false;
+      }
+      if (profile.annualIncome === undefined || profile.annualIncome === null || Number.isNaN(profile.annualIncome) || profile.annualIncome < 0) {
+        toast.error("Please enter your Annual Household Income (₹).");
+        return false;
+      }
+    }
+    if (targetStep === 2) {
+      if (!profile.businessName?.trim() || !profile.industry?.trim() || !profile.sector?.trim()) {
+        toast.error("Please enter Business Name, Industry, and Sector Specialization.");
+        return false;
+      }
+      if (profile.annualTurnover === undefined || profile.annualTurnover === null || Number.isNaN(profile.annualTurnover) || profile.annualTurnover < 0) {
+        toast.error("Please enter Annual Turnover (enter 0 for idea stage).");
+        return false;
+      }
+    }
+    if (targetStep === 3) {
+      if (!profile.fundingRequired || profile.fundingRequired < 1000) {
+        toast.error("Please enter Funding Amount Required (minimum ₹1,000).");
+        return false;
+      }
+    }
+    if (targetStep === 4) {
+      if (!profile.location?.state?.trim() || !profile.location?.district?.trim()) {
+        toast.error("Please select your business State and District.");
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (!validateStep(step)) return;
+    nextStep();
+  };
+
   const handleFinish = () => {
     if (!user) {
       toast.error("Please log in to save your profile");
       return;
+    }
+    for (let s = 1; s <= 4; s++) {
+      if (!validateStep(s)) {
+        setStep(s);
+        return;
+      }
     }
 
     saveProfile(user.uid);
@@ -159,15 +210,18 @@ export default function OnboardingPage() {
                     <Input
                       label="Age"
                       type="number"
-                      value={profile.age || 28}
-                      onChange={(e) => updatePersonal({ age: Number(e.target.value) })}
+                      min={18}
+                      max={99}
+                      value={profile.age ?? ""}
+                      onChange={(e) => updatePersonal({ age: e.target.value === "" ? 0 : Number(e.target.value) })}
                       required
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Select
-                      label="Gender (Relevant for specific women entrepreneur schemes)"
+                      label="Gender (Relevant for women entrepreneur schemes)"
+                      required
                       value={profile.gender || "prefer_not_to_say"}
                       onChange={(val) => updatePersonal({ gender: val as EntrepreneurProfile["gender"] })}
                       options={GENDER_OPTIONS}
@@ -175,6 +229,7 @@ export default function OnboardingPage() {
 
                     <Select
                       label="Area Type"
+                      required
                       value={profile.areaType || "urban"}
                       onChange={(val) => updatePersonal({ areaType: val as AreaType })}
                       options={AREA_TYPE_OPTIONS}
@@ -183,7 +238,7 @@ export default function OnboardingPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input
-                      label="Highest Education"
+                      label="Highest Education (Optional)"
                       placeholder="e.g. Graduate / Diploma / 10th"
                       value={profile.education || ""}
                       onChange={(e) => updatePersonal({ education: e.target.value })}
@@ -191,14 +246,17 @@ export default function OnboardingPage() {
                     <Input
                       label="Annual Household Income (₹)"
                       type="number"
-                      value={profile.annualIncome || 450000}
-                      onChange={(e) => updatePersonal({ annualIncome: Number(e.target.value) })}
+                      required
+                      min={0}
+                      value={profile.annualIncome ?? ""}
+                      onChange={(e) => updatePersonal({ annualIncome: e.target.value === "" ? -1 : Number(e.target.value) })}
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Select
-                      label="Social Category (Optional – used for affirmative schemes)"
+                      label="Social Category (Used for affirmative schemes)"
+                      required
                       value={profile.socialCategory || "general"}
                       onChange={(val) => updatePersonal({ socialCategory: val as SocialCategory })}
                       options={SOCIAL_CATEGORY_OPTIONS}
@@ -206,6 +264,7 @@ export default function OnboardingPage() {
 
                     <Select
                       label="Preferred Language for AI Assistant"
+                      required
                       value={profile.preferredLanguage || "en"}
                       onChange={(val) => updatePersonal({ preferredLanguage: val as SupportedLanguage })}
                       options={LANGUAGE_OPTIONS}
@@ -263,21 +322,25 @@ export default function OnboardingPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Select
                       label="Enterprise Type"
+                      required
                       value={profile.enterpriseType || "micro"}
                       onChange={(val) => updateBusiness({ enterpriseType: val as EnterpriseType })}
                       options={ENTERPRISE_TYPE_OPTIONS}
                     />
                     <Input
-                      label="Number of Employees"
+                      label="Number of Employees (Optional)"
                       type="number"
-                      value={profile.employeeCount || 4}
-                      onChange={(e) => updateBusiness({ employeeCount: Number(e.target.value) })}
+                      min={0}
+                      value={profile.employeeCount ?? ""}
+                      onChange={(e) => updateBusiness({ employeeCount: e.target.value === "" ? 0 : Number(e.target.value) })}
                     />
                     <Input
                       label="Annual Turnover (₹)"
                       type="number"
-                      value={profile.annualTurnover || 800000}
-                      onChange={(e) => updateBusiness({ annualTurnover: Number(e.target.value) })}
+                      required
+                      min={0}
+                      value={profile.annualTurnover ?? ""}
+                      onChange={(e) => updateBusiness({ annualTurnover: e.target.value === "" ? -1 : Number(e.target.value) })}
                     />
                   </div>
                 </motion.div>
@@ -300,13 +363,15 @@ export default function OnboardingPage() {
                     <Input
                       label="Funding Amount Required (₹)"
                       type="number"
+                      min={1000}
                       placeholder="e.g. 500000"
-                      value={profile.fundingRequired || 500000}
-                      onChange={(e) => updateFunding({ fundingRequired: Number(e.target.value) })}
+                      value={profile.fundingRequired ?? ""}
+                      onChange={(e) => updateFunding({ fundingRequired: e.target.value === "" ? 0 : Number(e.target.value) })}
                       required
                     />
                     <Select
                       label="Primary Purpose of Funds"
+                      required
                       value={profile.fundingPurpose || "machinery"}
                       onChange={(val) => updateFunding({ fundingPurpose: val as EntrepreneurProfile["fundingPurpose"] })}
                       options={FUNDING_PURPOSE_OPTIONS}
@@ -439,7 +504,7 @@ export default function OnboardingPage() {
               <Button
                 type="button"
                 variant="primary"
-                onClick={nextStep}
+                onClick={handleNextStep}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
                 Next Step
