@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T00:45:35Z",
+  "generatedAt": "2026-12-16T01:57:41Z",
   "bulletins": [
     {
       "id": "bulletin-mcgs-2026",
@@ -48,6 +48,14 @@
       "source": "Public Policy Index (Live)",
       "url": "https://en.wikipedia.org/?curid=81988387",
       "fetchedAt": "2026-12-02T20:24:36Z"
+    },
+    {
+      "id": "wiki-56893650",
+      "title": "Atal Innovation Mission",
+      "summary": "entrepreneurship in universities, research institutions, in both private and MSME sectors. AIM acts as an umbrella structure, providing platforms and collaboration",
+      "source": "Public Policy Index (Live)",
+      "url": "https://en.wikipedia.org/?curid=56893650",
+      "fetchedAt": "2026-12-16T01:57:41Z"
     }
   ],
   "schemes": [
@@ -124,7 +132,7 @@
       "officialSourceUrl": "https://www.ncgtc.in",
       "launchDate": "2025-01-29",
       "version": 2,
-      "lastVerifiedAt": "2026-12-15"
+      "lastVerifiedAt": "2026-12-16"
     },
     {
       "id": "scheme-msme-team",
@@ -196,7 +204,7 @@
       "officialSourceUrl": "https://msme.gov.in",
       "launchDate": "2024-06-27",
       "version": 2,
-      "lastVerifiedAt": "2026-12-15"
+      "lastVerifiedAt": "2026-12-16"
     },
     {
       "id": "scheme-cgss-startup",
@@ -269,7 +277,7 @@
       "officialSourceUrl": "https://www.ncgtc.in",
       "launchDate": "2022-10-06",
       "version": 3,
-      "lastVerifiedAt": "2026-12-15"
+      "lastVerifiedAt": "2026-12-16"
     },
     {
       "id": "scheme-ramp-msme",
@@ -341,7 +349,7 @@
       "officialSourceUrl": "https://ramp.msme.gov.in",
       "launchDate": "2022-06-30",
       "version": 3,
-      "lastVerifiedAt": "2026-12-15"
+      "lastVerifiedAt": "2026-12-16"
     },
     {
       "id": "scheme-pm-surya-ghar-msme",
@@ -414,7 +422,7 @@
       "officialSourceUrl": "https://pmsuryaghar.gov.in",
       "launchDate": "2024-02-13",
       "version": 2,
-      "lastVerifiedAt": "2026-12-15"
+      "lastVerifiedAt": "2026-12-16"
     }
   ]
 }
