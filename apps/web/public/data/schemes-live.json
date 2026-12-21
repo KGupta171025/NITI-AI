@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T21:09:30Z",
+  "generatedAt": "2026-12-21T04:17:06Z",
   "bulletins": [
     {
       "id": "bulletin-mcgs-2026",
@@ -132,7 +132,7 @@
       "officialSourceUrl": "https://www.ncgtc.in",
       "launchDate": "2025-01-29",
       "version": 2,
-      "lastVerifiedAt": "2026-12-20"
+      "lastVerifiedAt": "2026-12-21"
     },
     {
       "id": "scheme-msme-team",
@@ -204,7 +204,7 @@
       "officialSourceUrl": "https://msme.gov.in",
       "launchDate": "2024-06-27",
       "version": 2,
-      "lastVerifiedAt": "2026-12-20"
+      "lastVerifiedAt": "2026-12-21"
     },
     {
       "id": "scheme-cgss-startup",
@@ -277,7 +277,7 @@
       "officialSourceUrl": "https://www.ncgtc.in",
       "launchDate": "2022-10-06",
       "version": 3,
-      "lastVerifiedAt": "2026-12-20"
+      "lastVerifiedAt": "2026-12-21"
     },
     {
       "id": "scheme-ramp-msme",
@@ -349,7 +349,7 @@
       "officialSourceUrl": "https://ramp.msme.gov.in",
       "launchDate": "2022-06-30",
       "version": 3,
-      "lastVerifiedAt": "2026-12-20"
+      "lastVerifiedAt": "2026-12-21"
     },
     {
       "id": "scheme-pm-surya-ghar-msme",
@@ -422,7 +422,7 @@
       "officialSourceUrl": "https://pmsuryaghar.gov.in",
       "launchDate": "2024-02-13",
       "version": 2,
-      "lastVerifiedAt": "2026-12-20"
+      "lastVerifiedAt": "2026-12-21"
     }
   ]
 }
